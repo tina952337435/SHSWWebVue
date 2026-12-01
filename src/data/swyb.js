@@ -195,3 +195,102 @@ export const WARN_SEED = [
   { id: 'YJ20261109002', type: 'flood', level: 'blue', target: '宝山区', publisher: '宝山区水文站', time: '2026-11-09 11:10', status: 'released', content: '蕰藻浜水位回落。' },
   { id: 'YJ20261105001', type: 'tide', level: 'yellow', target: '长江口', publisher: '市水文总站', time: '2026-11-05 18:35', status: 'released', content: '潮位回落，解除潮位黄色预警。' }
 ]
+
+/* ---------------- 水情统计：月度特征值 ---------------- */
+export function monthlyStats(year) {
+  const season = [0.55, 0.65, 0.95, 1.1, 1.25, 1.6, 1.55, 1.25, 1.15, 0.85, 0.6, 0.5]
+  return Array.from({ length: 12 }, (_, i) => {
+    const rnd = lcg(hashStr(`mon-${year}-${i}`))
+    const rain = r1(26 * season[i] + rnd() * 82 * season[i])
+    const avg = r2(2.4 + Math.sin((i + 2) / 2.4) * 0.26 + (rnd() - 0.5) * 0.08)
+    const max = r2(avg + 0.12 + rnd() * 0.28)
+    const overDays = Math.round(rnd() * (season[i] > 1.2 ? 6 : 2))
+    return { m: i + 1, rain, avg, max, overDays }
+  })
+}
+
+/* ---------------- 水情通报 ---------------- */
+export const BULLETIN_TYPES = [
+  { k: 'daily', n: '日常通报' },
+  { k: 'storm', n: '暴雨通报' },
+  { k: 'typhoon', n: '台风通报' }
+]
+
+export const BULLETINS = [
+  { id: '沪水文情〔2026〕第32期', title: '2026年11月23日全市水情通报', type: 'daily', area: '全市', editor: '市水文总站', time: '2026-11-23 09:00', content: '11月22日08时至23日08时，全市平均降雨量 12.6 毫米，最大降雨出现在浦东新区高桥站 38.4 毫米。黄浦江上游米市渡断面水位 3.42 米，超警戒 0.12 米。预计未来 24 小时上游水位仍将维持高位。' },
+  { id: '沪水文情〔2026〕第31期', title: '黄浦江上游洪水蓝色预警通报', type: 'storm', area: '松江区、青浦区、奉贤区', editor: '市水文总站', time: '2026-11-22 16:30', content: '受上游来水影响，黄浦江上游松浦大桥断面水位持续上涨，22日16时水位 3.86 米，超过警戒水位 0.06 米。请沿江各区做好堤防巡查与排涝准备。' },
+  { id: '沪水文情〔2026〕第30期', title: '长江口潮位橙色预警通报', type: 'storm', area: '浦东新区、崇明区', editor: '市水文总站', time: '2026-11-22 15:10', content: '受天文大潮和沿海低压共同影响，长江口高桥站预计22日夜间高潮位 4.62 米，超警戒潮位 0.12 米；堡镇站 4.45 米。请沿江沿海单位加强防范。' },
+  { id: '沪水文情〔2026〕第29期', title: '11月中旬全市水情综述', type: 'daily', area: '全市', editor: '市水文总站', time: '2026-11-21 10:00', content: '11月中旬全市平均降雨量 8.2 毫米，较常年同期偏少 3 成。主要河道水位总体平稳，除黄浦江上游部分断面外，其余站点均在警戒水位以下。' },
+  { id: '沪水文情〔2026〕第28期', title: '奉贤区暴雨黄色预警通报', type: 'storm', area: '奉贤区', editor: '奉贤区水文站', time: '2026-11-20 11:20', content: '11月20日08时至11时，奉贤区累计降雨量 52.3 毫米，最大小时雨强 28.6 毫米。区内河道水位普遍上涨 0.15～0.30 米，暂未超警。' },
+  { id: '沪水文情〔2026〕第27期', title: '2026年11月18日全市水情通报', type: 'daily', area: '全市', editor: '市水文总站', time: '2026-11-18 09:00', content: '全市平均降雨量 0.8 毫米。黄浦江干流水位平稳，米市渡断面水位 3.28 米，低于警戒水位 0.32 米。' },
+  { id: '沪水文情〔2026〕第26期', title: '台风“桦加沙”影响期间水情通报', type: 'typhoon', area: '全市', editor: '市水文总站', time: '2026-11-16 09:00', content: '受台风“桦加沙”外围影响，9月23日至25日全市过程雨量 268.5 毫米，最大日雨量 156.4 毫米。长江口出现 2.18 米增水，高桥站最高潮位 4.68 米，超警戒 0.18 米。' },
+  { id: '沪水文情〔2026〕第25期', title: '长江口潮位蓝色预警解除通报', type: 'storm', area: '浦东新区、崇明区', editor: '市水文总站', time: '2026-11-16 08:00', content: '长江口潮位已回落至警戒潮位以下，解除潮位蓝色预警。' },
+  { id: '沪水文情〔2026〕第24期', title: '11月上旬全市水情综述', type: 'daily', area: '全市', editor: '市水文总站', time: '2026-11-11 10:00', content: '11月上旬全市平均降雨量 5.6 毫米，主要河道水位平稳，无超警站点。' },
+  { id: '沪水文情〔2026〕第23期', title: '台风“贝碧嘉”历史特征分析通报', type: 'typhoon', area: '全市', editor: '市水文总站', time: '2026-11-08 15:00', content: '台风“贝碧嘉”于2024年9月16日登陆上海浦东，全市过程雨量 226.7 毫米，最大日雨量 226.7 毫米，长江口潮位增水 2.05 米，为近十年影响上海最明显的台风之一。' }
+]
+
+/* ---------------- 系统管理：预警阈值 ---------------- */
+export const SYSTEM_THRESHOLDS = [
+  { k: 'level', n: '河道水位预警', metric: '水位', v: 3.8, u: 'm', on: true, note: '超过警戒水位触发' },
+  { k: 'tide', n: '潮位预警', metric: '潮位', v: 4.5, u: 'm', on: true, note: '长江口代表站' },
+  { k: 'rain1h', n: '短时强降雨预警', metric: '1 小时雨量', v: 30, u: 'mm', on: true, note: '单站小时雨强' },
+  { k: 'rain3h', n: '暴雨预警', metric: '3 小时雨量', v: 50, u: 'mm', on: true, note: '单站 3 小时累计' },
+  { k: 'typhoon', n: '台风影响预警', metric: '风力', v: 10, u: '级', on: false, note: '台风中心风力达到阈值' }
+]
+
+/* ---------------- 暴雨增水：逐小时潮位增水 ---------------- */
+export function hourlySurge(id) {
+  const t = TYPHOONS.find((x) => x.id === id) || TYPHOONS[0]
+  const rnd = lcg(hashStr('surge' + id))
+  return Array.from({ length: 24 }, (_, i) => {
+    const h = String((16 + i) % 24).padStart(2, '0')
+    const bell = Math.exp(-Math.pow((i - 11) / 5.6, 2))
+    const v = r2(Math.max(0, t.surge * bell * (0.9 + (rnd() - 0.5) * 0.14)))
+    return { t: `${h}:00`, v }
+  })
+}
+
+/**
+ * 增水预报
+ * @param {string} key 潮位站 k
+ * @param {number} scheme 1 | 2
+ * @param {number} hours 24 | 48
+ */
+export function surgeForecast(key, scheme = 1, hours = 24) {
+  const s = SW_STATIONS.find((x) => x.k === key) || SW_STATIONS[3]
+  const rnd = lcg(hashStr(`surge-fc-${key}-${scheme}-${hours}`))
+  const past = []
+  for (let i = 0; i < 24; i++) {
+    const ts = T0 - (23 - i) * 3600e3
+    const v = r2(0.34 + 0.1 * Math.sin(i / 3.6) + (rnd() - 0.5) * 0.05)
+    past.push({ t: fmtHour(ts), v, tide: r2(s.base + v) })
+  }
+  const curr = past[past.length - 1].v
+  const amp = scheme === 2 ? 1.52 : 1.08
+  const peakAt = Math.round(hours * (scheme === 2 ? 0.55 : 0.65))
+  const future = []
+  for (let i = 1; i <= hours; i++) {
+    const ts = T0 + i * 3600e3
+    let v
+    if (i <= peakAt) {
+      v = curr + amp * Math.sin((i / peakAt) * Math.PI / 2)
+    } else {
+      v = curr + amp - amp * 0.55 * ((i - peakAt) / (hours - peakAt))
+    }
+    v = r2(Math.max(0, v + (rnd() - 0.5) * 0.02))
+    future.push({ t: fmtHour(ts), v, tide: r2(s.base + v) })
+  }
+  const peak = future.reduce((a, b) => (b.v > a.v ? b : a), future[0])
+  return {
+    station: s,
+    past,
+    future,
+    stats: {
+      current: curr,
+      peak: peak.v,
+      peakTide: peak.tide,
+      peakTime: peak.t,
+      overWarn: r2(peak.tide - s.wz)
+    }
+  }
+}

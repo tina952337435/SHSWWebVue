@@ -186,13 +186,18 @@ function nowStr() {
 function submitPublish() {
   if (!form.value.target.trim()) { ElMessage.warning('请填写发布对象'); return }
   if (!form.value.content.trim()) { ElMessage.warning('请填写预警内容'); return }
+  const time = nowStr()
+  const day = time.slice(0, 10)
+  // 保证刚发布的记录落在当前日期筛选范围内，不被过滤掉
+  if (d1.value && day < d1.value) d1.value = day
+  if (d2.value && day > d2.value) d2.value = day
   list.value.unshift({
     id: 'YJ' + String(Date.now()).slice(-9),
     type: form.value.type,
     level: form.value.level,
     target: form.value.target.trim(),
     publisher: '市水文总站',
-    time: nowStr(),
+    time,
     status: 'active',
     content: form.value.content.trim(),
     notice: form.value.notice.join('、')

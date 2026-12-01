@@ -33,15 +33,60 @@ export function proj(lon, lat) {
 }
 
 /* ================= OneMap 底图瓦片 ================= */
-export const TILE_BASE = 'https://service-api.onemap.sh.cegn.cn/OneMapServer/rest/services/j01_basemap_normal/MapServer/tile'
+// 三种取图方式（打包时用环境变量选）：
+//   1. 默认：直连一张图服务（需在内网/VPN）
+//   2. VITE_ONEMAP_BASE=/onemap：走 nginx 反代（服务器需能访问一张图）
+//   3. VITE_LOCAL_TILES=1：读本地 public/tiles 离线瓦片（客户无需 VPN，推荐公网部署）
+export const LOCAL_TILES = import.meta.env.VITE_LOCAL_TILES === '1'
 export const TILE_TOKEN = 'd01b7f932ff44c04bd0b026e9daaae97'
+
+/** 一张图官方瓦片地址（直连；浏览器安全策略拦截时自动切下面的内网地址） */
+export const DIRECT_TILE_BASE = 'https://service-api.onemap.sh.cegn.cn/OneMapServer/rest/services/j01_basemap_normal/MapServer/tile'
+
+/** 内网现成的一张图反代（客户网络里普遍可达，免登录、同 token 可用） */
+export const INTRA_TILE_BASE = 'http://10.89.11.44:8093/ditu/OneMapServer/rest/services/j01_basemap_normal/MapServer/tile'
+const INTRA_TILE_QUERY = `blankTile=false&jcmp-token=${TILE_TOKEN}`
+
+/**
+ * 瓦片源：官方 → 内网反代（离线包除外）。
+ * 页面连续 3 张瓦片失败时调 nextTileBase() 自动切到下一个。
+ */
+const SOURCES = LOCAL_TILES
+  ? [{ base: `${import.meta.env.BASE_URL}tiles`, query: '', local: true }]
+  : [
+      { base: DIRECT_TILE_BASE, query: `jcmp-token=${TILE_TOKEN}` },
+      { base: INTRA_TILE_BASE, query: INTRA_TILE_QUERY }
+    ]
+
+let srcIdx = 0
+export const currentTileBase = () => SOURCES[Math.min(srcIdx, SOURCES.length - 1)].base
+export const tileBaseCount = () => SOURCES.length
+
+/** 切到下一个瓦片源；已是最后一个返回 false */
+export function nextTileBase() {
+  if (srcIdx < SOURCES.length - 1) {
+    srcIdx += 1
+    return true
+  }
+  return false
+}
+export function resetTileBase() { srcIdx = 0 }
+
+/** 兼容旧引用：当前生效的瓦片基址 */
+export const TILE_BASE = SOURCES[0].base
+
 // 一张图缓存把城建坐标（米）直接铺在与 Web 墨卡托同尺寸的世界格网上编号：
 //   col = (x + 20037508.34) / 世界宽 × 2^级别
 //   row = (20037508.34 − y) / 世界宽 × 2^级别
 // 所以行列号直接由城建坐标算出，不需要任何额外偏移。
 export const WORLD = 40075016.69
 export const WORLD_HALF = 20037508.342787
-export const tileUrl = (z, r, c) => `${TILE_BASE}/${z}/${r}/${c}?jcmp-token=${TILE_TOKEN}`
+export const tileUrl = (z, r, c) => {
+  const src = SOURCES[Math.min(srcIdx, SOURCES.length - 1)]
+  const path = `${src.base}/${z}/${r}/${c}`
+  if (src.local) return `${path}.png`
+  return src.query ? `${path}?${src.query}` : path
+}
 
 // 备用浅色底图（标准 Web 墨卡托）：OneMap 不可用时自动顶上，按经纬度反算位置贴上
 export const TILE_FALLBACK = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile'

@@ -325,6 +325,7 @@ import { publish } from '@/store/ecoWarnRecords'
 import BarChart from '@/components/BarChart.vue'
 import { ECO_SECTIONS } from '@/data/ecoFlow'
 import { levelOf, flowOf, listDays, latestOverview } from '@/data/ecoWarn'
+import { tileUrl, nextTileBase } from '@/utils/mapProj'
 
 /* ================= 投影：上海2000 城建坐标（与一张图瓦片格网一致） ================= */
 const CJ = { ax: 95192.4, bx: -28.79, cx: -11561907.8, ay: 50.97, by: 110872.1, cy: -3469339.4 }
@@ -346,18 +347,20 @@ function proj(lon, lat) {
   return [((cjX(lon, lat) - X0) / XS) * MW, ((Y0 - cjY(lon, lat)) / YS) * MH]
 }
 
-/* ================= OneMap 底图瓦片 ================= */
-const TILE_BASE = 'https://service-api.onemap.sh.cegn.cn/OneMapServer/rest/services/j01_basemap_normal/MapServer/tile'
-const TILE_TOKEN = 'd01b7f932ff44c04bd0b026e9daaae97'
+/* ================= OneMap 底图瓦片（统一走 utils/mapProj） ================= */
 const WORLD = 40075016.69
 const WORLD_HALF = 20037508.342787
-const tileUrl = (z, r, c) => `${TILE_BASE}/${z}/${r}/${c}?jcmp-token=${TILE_TOKEN}`
 const TILE_FALLBACK = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile'
 const fallbackUrl = (z, x, y) => `${TILE_FALLBACK}/${z}/${y}/${x}`
 const tileErr = ref(0)
 const tileOk = ref(false)
 const useFallback = computed(() => !tileOk.value && tileErr.value >= 3)
-function onTileError() { if (!tileOk.value) tileErr.value += 1 }
+/** 瓦片连续失败：先尝试切换到下一个瓦片源（同源反代 → 直连），全部失败才退到备用底图 */
+function onTileError() {
+  if (tileOk.value) return
+  tileErr.value += 1
+  if (tileErr.value >= 3 && nextTileBase()) tileErr.value = 0
+}
 function onTileLoad() { tileOk.value = true }
 
 /* ================= 缩放 / 平移 ================= */

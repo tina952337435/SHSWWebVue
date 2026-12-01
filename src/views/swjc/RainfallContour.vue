@@ -143,6 +143,7 @@ import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { DISTRICTS, ALL_SLPS } from '@/data/stationNetwork'
 import { rainPoints } from '@/data/rainContour'
 import { idwGrid, allContours, bandColor, RAIN_LEVELS, RAIN_COLORS } from '@/utils/contour'
+import { currentTileBase, nextTileBase } from '@/utils/mapProj'
 
 /* ================= 投影：上海2000 城建坐标 ================= */
 const CJ = { ax: 95192.4, bx: -28.79, cx: -11561907.8, ay: 50.97, by: 110872.1, cy: -3469339.4 }
@@ -163,17 +164,22 @@ function proj(lon, lat) {
 }
 
 /* ================= OneMap 底图瓦片 ================= */
-const TILE_BASE = 'https://service-api.onemap.sh.cegn.cn/OneMapServer/rest/services/j01_basemap_normal/MapServer/tile'
 const TILE_TOKEN = 'd01b7f932ff44c04bd0b026e9daaae97'
 const WORLD = 40075016.69
 const WORLD_HALF = 20037508.342787
-const tileUrl = (z, r, c) => `${TILE_BASE}/${z}/${r}/${c}?jcmp-token=${TILE_TOKEN}`
+/** 瓦片基址由 mapProj 统一管理（支持同源反代 → 直连自动切换） */
+const tileUrl = (z, r, c) => `${currentTileBase()}/${z}/${r}/${c}?jcmp-token=${TILE_TOKEN}`
 const TILE_FALLBACK = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile'
 const fallbackUrl = (z, x, y) => `${TILE_FALLBACK}/${z}/${y}/${x}`
 const tileErr = ref(0)
 const tileOk = ref(false)
 const useFallback = computed(() => !tileOk.value && tileErr.value >= 3)
-function onTileError() { if (!tileOk.value) tileErr.value += 1 }
+/** 瓦片连续失败：先尝试切换到下一个瓦片源（同源反代 → 直连），全部失败才退到备用底图 */
+function onTileError() {
+  if (tileOk.value) return
+  tileErr.value += 1
+  if (tileErr.value >= 3 && nextTileBase()) tileErr.value = 0
+}
 function onTileLoad() { tileOk.value = true }
 
 /* ================= 缩放 / 平移 ================= */

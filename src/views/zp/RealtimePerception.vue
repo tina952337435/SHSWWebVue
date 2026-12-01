@@ -328,7 +328,7 @@ import BarChart from '@/components/BarChart.vue'
 import { downloadCsv } from '@/utils/csv'
 import {
   X0, Y0, XS, YS, MW, MH, proj, cjX, cjY, cjLon, cjLat,
-  WORLD, WORLD_HALF, tileUrl, fallbackUrl
+  WORLD, WORLD_HALF, tileUrl, fallbackUrl, nextTileBase
 } from '@/utils/mapProj'
 
 const SZ = STN.filter((s) => s.sz)
@@ -348,7 +348,12 @@ const tileErr = ref(0)
 const tileOk = ref(false)
 // 只有一张都没加载成功时才判定服务不可用；平移出上海范围导致的零星 404 不切底图
 const useFallback = computed(() => !tileOk.value && tileErr.value >= 3)
-function onTileError() { if (!tileOk.value) tileErr.value += 1 }
+/** 瓦片连续失败：先尝试切换到下一个瓦片源（同源反代 → 直连），全部失败才退到备用底图 */
+function onTileError() {
+  if (tileOk.value) return
+  tileErr.value += 1
+  if (tileErr.value >= 3 && nextTileBase()) tileErr.value = 0
+}
 function onTileLoad() { tileOk.value = true }
 
 /* ================= 地图缩放 / 平移 ================= */

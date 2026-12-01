@@ -1,0 +1,111 @@
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">
+<head><meta charset="UTF-8"></head>
+<body>
+
+<table border="1" cellspacing="0" cellpadding="4">
+  <tr><td colspan="3" style="background:#017de4;color:#fff;font-weight:bold">一、口径：水位 / 流量怎么算（标 ⚠️ 的项需与水资源科最终确认）</td></tr>
+  <tr style="background:#eef3f8;font-weight:bold"><td>指标</td><td>计算方法</td><td>备注</td></tr>
+  <tr><td>日平均水位</td><td>当日全部水位观测值（逐时或逐 5 分钟）的算术平均；等价于日水位过程线面积 ÷ 24h</td><td>逐时 24 个值平均即可</td></tr>
+  <tr><td>日平均流量</td><td>流量站：逐时流量平均；只有水位站：用水位—流量关系线（率定曲线）由日平均水位查算</td><td>关系线要单独收集</td></tr>
+  <tr><td>最低水位 ⚠️</td><td>通常指当日瞬时最低水位（过程线最低点）</td><td>要和「日最低日均值」区分</td></tr>
+  <tr><td>最低流量 ⚠️</td><td>当日瞬时最低流量；或由最低水位查关系线</td><td>同水位</td></tr>
+  <tr><td>月最低（水位/流量）⚠️</td><td>月内各「日均值」中的最小值，不是当月瞬时最低</td><td>月报用此口径，务必确认</td></tr>
+  <tr><td>月均（水位/流量）</td><td>月内各日平均值的算术平均</td><td>月报「月均实测」</td></tr>
+  <tr><td>目标保障率 ⚠️</td><td>达标时段（日）数 ÷ 有效时段（日）数 × 100%</td><td>确认「达标」判定是「日均≥目标」还是「瞬时不低于目标」</td></tr>
+  <tr><td>数据完整率</td><td>有效数据条数 ÷ 应测条数 × 100%</td><td>月报「数据完整率」</td></tr>
+</table>
+<br/>
+
+<table border="1" cellspacing="0" cellpadding="4">
+  <tr><td colspan="3" style="background:#017de4;color:#fff;font-weight:bold">A. 断面基础台账（最基础，先要）</td></tr>
+  <tr style="background:#eef3f8;font-weight:bold"><td>资料</td><td>内容</td><td>来源</td></tr>
+  <tr><td>保障断面清单</td><td>12 个控制断面（9 上海市重点河道 + 3 国家重点河湖：大通/松浦大桥/淀山湖·元荡）的断面名、所在河道、所属区、站码、经纬度（城建坐标）</td><td>水资源科 / 站网台账</td></tr>
+  <tr><td>考核指标</td><td>每个断面考核哪个：生态水位(m) 还是生态流量(m³/s)——一个断面只考核一个</td><td>生态流量保障名录</td></tr>
+  <tr><td>目标值</td><td>每个断面的生态目标水位 / 生态基流（达标判定基准）</td><td>生态流量保障方案 / 水利部名录</td></tr>
+</table>
+<br/>
+
+<table border="1" cellspacing="0" cellpadding="4">
+  <tr><td colspan="3" style="background:#017de4;color:#fff;font-weight:bold">B. 实时监测数据（生态流量监测预警 / 监测总览）</td></tr>
+  <tr style="background:#eef3f8;font-weight:bold"><td>资料</td><td>频率</td><td>来源</td></tr>
+  <tr><td>断面逐时水位 / 逐 5 分钟水位</td><td>实时</td><td>遥测系统</td></tr>
+  <tr><td>断面逐时流量 / 逐 5 分钟流量</td><td>实时</td><td>遥测 / 慧水模型推算</td></tr>
+  <tr><td>目标值（同 A）</td><td>静态</td><td>名录</td></tr>
+  <tr><td>年度过程线数据</td><td>逐日（年初至今）</td><td>整编成果 / 历史库</td></tr>
+</table>
+<br/>
+
+<table border="1" cellspacing="0" cellpadding="4">
+  <tr><td colspan="3" style="background:#017de4;color:#fff;font-weight:bold">C. 质控数据（生态水位质控管理）</td></tr>
+  <tr style="background:#eef3f8;font-weight:bold"><td>资料</td><td>说明</td><td>来源</td></tr>
+  <tr><td>9 个上海市重点河道断面的日平均水位、日最低水位</td><td>每天一条，分区确认</td><td>遥测系统采集 → 各区校核</td></tr>
+  <tr><td>每个断面对应的确认区县</td><td>权限控制用（自己的区改自己的）</td><td>水资源科</td></tr>
+  <tr><td>确认/归档流程的时限</td><td>默认确认昨日、截止时间</td><td>业务流程规范</td></tr>
+</table>
+<br/>
+
+<table border="1" cellspacing="0" cellpadding="4">
+  <tr><td colspan="3" style="background:#017de4;color:#fff;font-weight:bold">D. 月报数据（重点，逐字段）</td></tr>
+  <tr style="background:#eef3f8;font-weight:bold"><td>月报字段</td><td>需要收集的数据</td><td>口径 / 来源</td></tr>
+  <tr><td>一、数据完整率</td><td>各断面当月「有效数据条数 ÷ 应测条数」</td><td>遥测系统缺测统计</td></tr>
+  <tr><td>二、目标保障率</td><td>各断面当月「达标日数 ÷ 有效日数」</td><td>由逐日日均值对目标判定</td></tr>
+  <tr><td>月均实测</td><td>各断面当月日平均值</td><td>整编成果</td></tr>
+  <tr><td>月最低</td><td>各断面当月「日平均值的最小值」</td><td>整编成果</td></tr>
+  <tr><td>达标/未达标</td><td>各断面月保障率是否 ≥ 目标（如 95%/98%）</td><td>保障率口径见上</td></tr>
+  <tr><td>环比 / 同比</td><td>上月、去年同期同一批数据</td><td>历史月报</td></tr>
+  <tr><td>三、预警次数</td><td>当月触发预警事件数</td><td>预警记录</td></tr>
+  <tr><td>四、工作建议</td><td>未达标断面清单</td><td>由上面达标判定得出</td></tr>
+</table>
+<br/>
+
+<table border="1" cellspacing="0" cellpadding="4">
+  <tr><td colspan="3" style="background:#017de4;color:#fff;font-weight:bold">E. 边界来水监测月报</td></tr>
+  <tr style="background:#eef3f8;font-weight:bold"><td>资料</td><td>内容</td><td>来源</td></tr>
+  <tr><td>来水口门清单</td><td>以「入上海」为主的边界断面（赵屯、浏河闸、黄渡、枫泾等）</td><td>出入境水资源量台账</td></tr>
+  <tr><td>各口门逐日入流水量</td><td>月内每日</td><td>出入境计算 / 遥测</td></tr>
+  <tr><td>月来水总量、主要来水口门</td><td>月汇总</td><td>月报编制</td></tr>
+</table>
+<br/>
+
+<table border="1" cellspacing="0" cellpadding="4">
+  <tr><td colspan="3" style="background:#017de4;color:#fff;font-weight:bold">F. 水资源量 / 三调数据</td></tr>
+  <tr style="background:#eef3f8;font-weight:bold"><td>资料</td><td>内容</td><td>来源</td></tr>
+  <tr><td>历年水资源量（降水/地表水/总量）</td><td>2019—2025 年，全市 + 行政分区 + 水资源分区</td><td>水资源公报</td></tr>
+  <tr><td>三调历史成果</td><td>1956—2016（延长至 2025）逐年水资源量系列、特征值、出入国境/省境水量</td><td>三调成果表</td></tr>
+  <tr><td>各分区面积</td><td>折合水量 = 降水量 × 面积 用</td><td>公报 / 三调</td></tr>
+</table>
+<br/>
+
+<table border="1" cellspacing="0" cellpadding="4">
+  <tr><td colspan="3" style="background:#017de4;color:#fff;font-weight:bold">G. 降雨等值面</td></tr>
+  <tr style="background:#eef3f8;font-weight:bold"><td>资料</td><td>内容</td><td>来源</td></tr>
+  <tr><td>雨量站点位（城建坐标）+ 逐时段雨量</td><td>等值面插值用</td><td>一张图 / 遥测</td></tr>
+  <tr><td>等值面成果（isosurfaces JSON）</td><td>已有 dzm.json 这种接口结果</td><td>慧水 / 一张图服务</td></tr>
+  <tr><td>雨量等级阈值</td><td>0.01/10/25/50/100/200 档</td><td>客户确认</td></tr>
+</table>
+<br/>
+
+<table border="1" cellspacing="0" cellpadding="4">
+  <tr><td colspan="3" style="background:#017de4;color:#fff;font-weight:bold">三、数据来源汇总</td></tr>
+  <tr style="background:#eef3f8;font-weight:bold"><td>来源</td><td>提供方</td><td>提供什么</td></tr>
+  <tr><td>水文遥测系统</td><td>信息中心/遥测科</td><td>逐时/5分钟 水位、流量、雨量</td></tr>
+  <tr><td>整编成果</td><td>整编科</td><td>日均、月均、月最低、特征值</td></tr>
+  <tr><td>慧水模型</td><td>慧水团队</td><td>流量推算、等值面计算</td></tr>
+  <tr><td>水资源科</td><td>水资源科</td><td>断面台账、目标值、确认区县</td></tr>
+  <tr><td>三调成果 / 水资源公报</td><td>水资源科</td><td>历史水资源量、分区面积</td></tr>
+  <tr><td>一张图</td><td>一张图服务方</td><td>底图瓦片、雨量等值面接口</td></tr>
+</table>
+<br/>
+
+<table border="1" cellspacing="0" cellpadding="4">
+  <tr><td style="background:#017de4;color:#fff;font-weight:bold">四、待确认口径清单</td></tr>
+  <tr><td>1. 「最低水位/流量」：瞬时最低，还是日最低日均值？</td></tr>
+  <tr><td>2. 「月最低」：月内日平均值的最小值，还是当月瞬时最低？</td></tr>
+  <tr><td>3. 「目标保障率」的达标判定：日均 ≥ 目标，还是瞬时不低于目标？</td></tr>
+  <tr><td>4. 月报达标分级：完全达标 / 基本达标的阈值（95% / 98%？）</td></tr>
+  <tr><td>5. 流量断面的「水位—流量关系线」由谁提供、是否随季节/汛期更新？</td></tr>
+  <tr><td>6. 质控数据确认时限：默认确认昨日？截止到当天几点？</td></tr>
+</table>
+
+</body>
+</html>

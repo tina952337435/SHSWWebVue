@@ -79,13 +79,11 @@
 <script setup>
 import { ref, computed, reactive, onMounted, onBeforeUnmount } from 'vue'
 import { ElMessage } from 'element-plus'
+import { tileUrl, LOCAL_TILES } from '@/utils/mapProj'
 
 const ISO_LEVELS = [0.01, 10, 25, 50, 100, 200]
 const ISO_COLORS = ['#A6F28E', '#007B00', '#3DBCF9', '#0000F9', '#FB3DFA', '#7B0000']
 const ISO_NAMES = ['0 ~ 10', '10 ~ 25', '25 ~ 50', '50 ~ 100', '100 ~ 200', '≥ 200']
-
-const TILE_BASE = 'https://service-api.onemap.sh.cegn.cn/OneMapServer/rest/services/j01_basemap_normal/MapServer/tile'
-const TILE_TOKEN = 'd01b7f932ff44c04bd0b026e9daaae97'
 
 const loading = ref(false)
 const error = ref('')
@@ -129,20 +127,23 @@ function dropIcon(color) {
   return url
 }
 
+// ArcGIS SDK 位置：默认走 /ArcGis（开发环境由 vite 中间件转发到外部目录）；
+// 部署时可用 VITE_ARCGIS_BASE 指向静态服务器，例如 https://static.xxx.com/ArcGis/3.31/
+const ARCGIS_BASE = import.meta.env.VITE_ARCGIS_BASE || `${import.meta.env.BASE_URL}ArcGis/3.31/`
+
 let sdkPromise = null
 function ensureSDK() {
   if (window.require && window.esri) return Promise.resolve()
   if (sdkPromise) return sdkPromise
   sdkPromise = new Promise((resolve, reject) => {
-    const base = import.meta.env.BASE_URL
     const css = document.createElement('link')
     css.rel = 'stylesheet'
-    css.href = `${base}ArcGis/3.31/esri/css/esri.css`
+    css.href = `${ARCGIS_BASE}esri/css/esri.css`
     document.head.appendChild(css)
     const s = document.createElement('script')
-    s.src = `${base}ArcGis/3.31/init.js`
+    s.src = `${ARCGIS_BASE}init.js`
     s.onload = () => resolve()
-    s.onerror = () => reject(new Error('ArcGIS SDK 加载失败'))
+    s.onerror = () => reject(new Error(`ArcGIS SDK 加载失败：${ARCGIS_BASE}init.js`))
     document.head.appendChild(s)
   })
   return sdkPromise
@@ -186,7 +187,7 @@ function createOneMapLayer() {
             this.onLoad(this)
           },
           getTileUrl: function (level, row, col) {
-            return `${TILE_BASE}/${level}/${row}/${col}?jcmp-token=${TILE_TOKEN}`
+            return tileUrl(level, row, col)
           }
         })
         resolve(new Layer())
@@ -226,7 +227,7 @@ async function initMap() {
     logo: false,
     slider: false,
     extent,
-    maxZoom: 17,
+    maxZoom: LOCAL_TILES ? 13 : 17, // 离线瓦片只下到 13 级
     minZoom: 6,
     showLabels: false
   })

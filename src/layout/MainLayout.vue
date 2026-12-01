@@ -17,7 +17,7 @@
           @mouseleave="closeDrop"
         >
           <a class="nav-link" :class="{ on: activeModule === m.k }" @click="goNav(m)">
-            <el-icon class="ni"><component :is="ICONS[m.k]" /></el-icon>
+            <NavIcon class="ni" :name="m.k" />
             <span>{{ m.n }}</span>
           </a>
           <transition name="drop">
@@ -26,7 +26,7 @@
                 v-for="s in SUBMENUS[m.k]"
                 :key="s.k"
                 class="nd-item"
-                :class="{ on: activeModule === m.k && activeSub === s.k }"
+                :class="{ on: activeModule === m.k && dropActive === s.k }"
                 @click="goDrop(m.k, s.k)"
               >
                 <el-icon><component :is="SUB_ICONS[s.k] || Document" /></el-icon>
@@ -62,28 +62,20 @@
         </div>
 
         <el-menu
+          :key="menuKey"
           :default-active="activeSub"
+          :default-openeds="openKeys"
           :collapse="collapsed"
           class="side-menu"
           @select="goSub"
         >
-          <template v-for="it in sideMenu" :key="it.k">
-            <!-- 有子菜单 -->
-            <el-sub-menu v-if="it.children" :index="it.k">
-              <template #title>
-                <el-icon><component :is="SUB_ICONS[it.k]" /></el-icon>
-                <span>{{ it.n }}</span>
-              </template>
-              <el-menu-item v-for="c in it.children" :key="c.k" :index="c.k">
-                {{ c.n }}
-              </el-menu-item>
-            </el-sub-menu>
-            <!-- 普通菜单项 -->
-            <el-menu-item v-else :index="it.k">
-              <el-icon><component :is="SUB_ICONS[it.k]" /></el-icon>
-              <span>{{ it.n }}</span>
-            </el-menu-item>
-          </template>
+          <SideMenuItem
+            v-for="it in sideMenu"
+            :key="it.k"
+            :node="it"
+            :base="menuBase"
+            :icons="SUB_ICONS"
+          />
         </el-menu>
       </aside>
 
@@ -98,25 +90,16 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  HomeFilled, Connection, Odometer, Cloudy, DataAnalysis, Histogram, Document,
-  Monitor, User, ArrowDown, Fold, Expand, Switch, Bell, TrendCharts, Cpu,
-  Location, OfficeBuilding, Tickets, Ship, Collection
+  Odometer, Cloudy, DataAnalysis, Histogram, Document,
+  User, ArrowDown, Fold, Expand, Switch, Bell, TrendCharts, Cpu,
+  Location, OfficeBuilding, Tickets, Ship, Collection, Setting
 } from '@element-plus/icons-vue'
 import { SYS_TITLE, MODULES, SUBMENUS } from '@/config/menu'
+import SideMenuItem from '@/components/SideMenuItem.vue'
+import NavIcon from '@/components/NavIcon.vue'
 
 // public 下的静态资源：用 BASE_URL 拼接，兼容根路径 / 子路径部署
 const logoUrl = `${import.meta.env.BASE_URL}images/logo.png`
-
-const ICONS = {
-  jsc: Monitor,
-  home: HomeFilled,
-  zw: Connection,
-  swjc: Odometer,
-  swyb: Cloudy,
-  szjg: DataAnalysis,
-  zp: Histogram,
-  swzb: Document
-}
 
 const route = useRoute()
 const router = useRouter()
@@ -128,17 +111,47 @@ const activeModule = computed(() => {
 })
 
 const activeSub = computed(() => {
-  const s = route.params.sub || route.meta.sub || ''
+  // 水情预报的菜单 index 是完整路径
+  if (activeModule.value === 'swyb') return route.path
   // 月报生成页由对应月报管理进入，菜单仍高亮该项
-  if (s === 'stlrb') return 'stlrmgr'
-  if (s === 'brgen') return 'brmgr'
+  if (route.path === '/zp/stlrb') return '/zp/stlrmgr'
+  if (route.path === '/zp/brgen') return '/zp/brmgr'
   // 质控数据页由「质控数据管理」进入
-  if (s === 'qrsj') return 'qcmanage'
-  return s
+  if (route.path === '/zp/qrsj') return '/zp/qcmanage'
+  // 水质自动监测月报：生成页由月报列表进入，菜单仍高亮该项
+  if (route.path === '/szjg/szyybg') return '/szjg/szyyb'
+  const s = route.params.sub || route.meta.sub || ''
+  return s ? `/${activeModule.value}/${s}` : ''
 })
 
-// 左侧子菜单：跟随当前模块（水资源评价 / 水文监测 等有二级菜单的模块）
-const sideMenu = computed(() => SUBMENUS[activeModule.value] || [])
+// 下拉菜单当前项：二级模块（水情预报用 meta.sub）
+const dropActive = computed(() => route.meta.sub || route.params.sub || '')
+
+// 左侧子菜单：
+// - 普通模块 = 该模块的二级菜单
+// - 水情预报 = 当前二级模块自己的功能项；没有配置功能项的二级模块不显示左侧菜单
+const sideMenu = computed(() => {
+  if (activeModule.value !== 'swyb') return SUBMENUS[activeModule.value] || []
+  const tops = SUBMENUS.swyb || []
+  const top = tops.find((x) => x.k === dropActive.value)
+  return top && top.children && top.children.length ? top.children : []
+})
+
+// 左侧菜单 index 的路径前缀：水情预报按当前二级模块的完整路径，其余模块按模块路径
+const menuBase = computed(() =>
+  activeModule.value === 'swyb' ? `/swyb/${dropActive.value}` : `/${activeModule.value}`
+)
+
+// 切换二级模块时重建左侧菜单（让 default-openeds 生效）
+const menuKey = computed(() =>
+  activeModule.value === 'swyb' ? `swyb-${dropActive.value}` : activeModule.value
+)
+// 只默认展开第一个分组，其余分组由用户手动展开（菜单项太多时更清爽）
+const openKeys = computed(() => {
+  if (activeModule.value !== 'swyb') return []
+  const first = sideMenu.value.find((n) => n.children && n.children.length)
+  return first ? [`${menuBase.value}/${first.k}`] : []
+})
 
 function goModule(k) {
   if (k === 'home') router.push('/home')
@@ -173,7 +186,7 @@ function goNav(m) {
 }
 
 function goSub(k) {
-  router.push(`/${activeModule.value}/${k}`)
+  router.push(k)
 }
 
 // 二级菜单图标（与参考项目一致：一级菜单项带图标）
@@ -187,6 +200,12 @@ const SUB_ICONS = {
   tjdc: Document,
   gd: Tickets,
   cb: Ship,
+  szgis: Location,
+  sjhb: Document,
+  szcx: DataAnalysis,
+  szpj: Histogram,
+  szyyb: Collection,
+  cszb: Cpu,
   rt: Odometer,
   qrsj: Document,
   qcmanage: Document,
@@ -200,9 +219,18 @@ const SUB_ICONS = {
   brmgr: Document,
   rainiso: Cloudy,
   zh: Odometer,
+  zhxx: Odometer,
+  sqyc: TrendCharts,
+  sqtj: Histogram,
+  sqtb: Document,
+  tfb: Cloudy,
+  xtgl: Setting,
   hsyb: TrendCharts,
   tfjc: Cloudy,
   tffx: DataAnalysis,
+  lstf: DataAnalysis,
+  bysh: Cloudy,
+  shyb: TrendCharts,
   yjfb: Bell
 }
 

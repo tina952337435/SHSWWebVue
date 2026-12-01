@@ -577,7 +577,7 @@ import {
 } from '@/data/stationNetwork'
 import { DIST } from '@/data/districts'
 import {
-  MW, MH, XS, YS, X0, Y0, proj, tileUrl, fallbackUrl,
+  MW, MH, XS, YS, X0, Y0, proj, tileUrl, fallbackUrl, nextTileBase,
   WORLD, WORLD_HALF, cjLon, cjLat, cjX, cjY
 } from '@/utils/mapProj'
 import { svgToPng, downloadBlob, downloadSvg } from '@/utils/exportImage'
@@ -700,7 +700,12 @@ const scaleBar = computed(() => {
 const tileErr = ref(0)
 const tileOk = ref(false)
 const useFallback = computed(() => !tileOk.value && tileErr.value >= 3)
-function onTileError() { if (!tileOk.value) tileErr.value += 1 }
+/** 瓦片连续失败：先尝试切换到下一个瓦片源（同源反代 → 直连），全部失败才退到备用底图 */
+function onTileError() {
+  if (tileOk.value) return
+  tileErr.value += 1
+  if (tileErr.value >= 3 && nextTileBase()) tileErr.value = 0
+}
 function onTileLoad() { tileOk.value = true }
 
 const tileZ = computed(() => {

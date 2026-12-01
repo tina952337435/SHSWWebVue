@@ -1,0 +1,98 @@
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word">
+<head>
+<meta charset="UTF-8">
+<title>数据收集清单</title>
+<style>
+  body { font-family: 宋体, SimSun; font-size: 12pt; }
+  h1 { font-family: 黑体, SimHei; font-size: 18pt; text-align: center; }
+  h2 { font-family: 黑体, SimHei; font-size: 14pt; margin-top: 14pt; }
+  p.note { font-size: 10.5pt; color: #444; }
+  table { border-collapse: collapse; width: 100%; margin-top: 6pt; }
+  th, td { border: 1px solid #000; padding: 4pt 6pt; font-size: 10.5pt; vertical-align: top; }
+  th { background: #eef3f8; font-weight: bold; text-align: center; }
+</style>
+</head>
+<body>
+
+<h1>上海市水文行业综合业务管理系统（中屏）<br/>数据收集清单</h1>
+
+<p class="note">收集用途：支撑水资源评价、生态流量监测预警、生态水位质控、月报、边界来水月报、三调数据、降雨等值面等功能切换为真实数据。请按类别逐项收集。</p>
+
+<h2>一、测站与断面基础资料</h2>
+<table>
+  <tr><th style="width:5%">序号</th><th style="width:24%">资料名称</th><th style="width:44%">内容说明</th><th style="width:12%">格式</th><th>来源</th></tr>
+  <tr><td>1</td><td>保障断面清单</td><td>12 个控制断面（9 个上海市重点河道 + 3 个国家重点河湖：大通、松浦大桥、淀山湖·元荡）的断面名称、所在河道、所属区、站码、经纬度（城建坐标）</td><td>Excel</td><td>水资源科 / 站网台账</td></tr>
+  <tr><td>2</td><td>断面考核指标</td><td>每个断面考核生态水位（m）还是生态流量（m³/s），一个断面只考核一个指标</td><td>Excel</td><td>生态流量保障名录</td></tr>
+  <tr><td>3</td><td>生态目标值</td><td>各断面生态目标水位 / 生态基流（达标判定的基准值）</td><td>Excel</td><td>保障方案 / 水利部名录</td></tr>
+  <tr><td>4</td><td>水位—流量关系线</td><td>流量断面的率定曲线（由水位推算流量用）</td><td>曲线 / 公式</td><td>整编科</td></tr>
+</table>
+
+<h2>二、实时监测数据</h2>
+<table>
+  <tr><th style="width:5%">序号</th><th style="width:24%">资料名称</th><th style="width:44%">内容说明</th><th style="width:12%">格式</th><th>来源</th></tr>
+  <tr><td>1</td><td>逐时 / 逐 5 分钟水位</td><td>各保障断面实时水位过程</td><td>数据库 / 接口</td><td>遥测系统</td></tr>
+  <tr><td>2</td><td>逐时 / 逐 5 分钟流量</td><td>各保障断面实时流量过程</td><td>数据库 / 接口</td><td>遥测 / 慧水模型</td></tr>
+  <tr><td>3</td><td>逐时段雨量</td><td>雨量站逐时段降雨量（等值面插值用）</td><td>数据库 / 接口</td><td>遥测系统</td></tr>
+</table>
+
+<h2>三、整编成果与特征值</h2>
+<table>
+  <tr><th style="width:5%">序号</th><th style="width:24%">资料名称</th><th style="width:44%">内容说明</th><th style="width:12%">格式</th><th>来源</th></tr>
+  <tr><td>1</td><td>日平均水位 / 流量</td><td>各断面逐日日平均水位、日平均流量</td><td>Excel</td><td>整编成果</td></tr>
+  <tr><td>2</td><td>月平均、月最低水位 / 流量</td><td>各断面逐月月平均、月最低值</td><td>Excel</td><td>整编成果</td></tr>
+  <tr><td>3</td><td>年度特征值</td><td>年最高、年最低、年均值及发生时间</td><td>Excel</td><td>整编成果</td></tr>
+  <tr><td>4</td><td>历史特征值（长系列）</td><td>建站以来长系列特征值，用于年度过程线</td><td>Excel</td><td>历史库 / 整编科</td></tr>
+</table>
+
+<h2>四、月报 / 年报成果</h2>
+<table>
+  <tr><th style="width:5%">序号</th><th style="width:24%">资料名称</th><th style="width:44%">内容说明</th><th style="width:12%">格式</th><th>来源</th></tr>
+  <tr><td>1</td><td>生态流量（水位）月报模板</td><td>官方月报格式模板，作为页面预览样式</td><td>PDF</td><td>水资源科</td></tr>
+  <tr><td>2</td><td>历史生态流量月报</td><td>各期次月报，作为历史记录与环比同比基准</td><td>PDF / 数据</td><td>水资源科</td></tr>
+  <tr><td>3</td><td>边界来水月报模板及历史期次</td><td>官方模板 + 各期次成果</td><td>PDF / 数据</td><td>水资源科</td></tr>
+  <tr><td>4</td><td>水资源公报</td><td>2019—2025 年逐年公报（降水、地表水、总量等）</td><td>PDF / 数据</td><td>水资源科</td></tr>
+</table>
+
+<h2>五、三调与水资源量数据</h2>
+<table>
+  <tr><th style="width:5%">序号</th><th style="width:24%">资料名称</th><th style="width:44%">内容说明</th><th style="width:12%">格式</th><th>来源</th></tr>
+  <tr><td>1</td><td>三调历史系列</td><td>1956—2016 年（延长至 2025）逐年降水量、地表水资源量、水资源总量</td><td>Excel</td><td>三调成果表</td></tr>
+  <tr><td>2</td><td>出入国境 / 省境水量</td><td>三调出入国境、入海水量系列</td><td>Excel</td><td>三调成果表</td></tr>
+  <tr><td>3</td><td>各分区面积</td><td>行政分区、水资源分区面积（折合水量 = 降水量 × 面积）</td><td>Excel</td><td>公报 / 三调</td></tr>
+</table>
+
+<h2>六、质控与业务规范</h2>
+<table>
+  <tr><th style="width:5%">序号</th><th style="width:24%">资料名称</th><th style="width:44%">内容说明</th><th style="width:12%">格式</th><th>来源</th></tr>
+  <tr><td>1</td><td>确认区县清单</td><td>9 个上海市重点河道断面对应的确认区县（权限控制用）</td><td>Excel</td><td>水资源科</td></tr>
+  <tr><td>2</td><td>确认 / 归档流程与时限</td><td>默认确认日期、截止时间、归档流程</td><td>文档</td><td>业务流程规范</td></tr>
+  <tr><td>3</td><td>预警规则与目标值</td><td>低于目标即预警的规则、持续天数</td><td>文档</td><td>水资源科</td></tr>
+  <tr><td>4</td><td>雨量等级阈值</td><td>0.01 / 10 / 25 / 50 / 100 / 200 档</td><td>文档</td><td>水资源科</td></tr>
+</table>
+
+<h2>七、空间与底图数据</h2>
+<table>
+  <tr><th style="width:5%">序号</th><th style="width:24%">资料名称</th><th style="width:44%">内容说明</th><th style="width:12%">格式</th><th>来源</th></tr>
+  <tr><td>1</td><td>一张图底图服务</td><td>底图瓦片服务地址与访问 token</td><td>服务地址</td><td>一张图服务方</td></tr>
+  <tr><td>2</td><td>行政边界 / 水利片区矢量</td><td>行政区、水利片区边界（GIS 数据）</td><td>GIS / GeoJSON</td><td>一张图 / 规划</td></tr>
+  <tr><td>3</td><td>雨量等值面成果</td><td>等值面计算结果（isosurfaces JSON 接口）</td><td>JSON 接口</td><td>慧水 / 一张图</td></tr>
+</table>
+
+<h2>八、管理制度文件（可选，参照单站大屏）</h2>
+<table>
+  <tr><th style="width:5%">序号</th><th style="width:24%">资料名称</th><th style="width:44%">内容说明</th><th style="width:12%">格式</th><th>来源</th></tr>
+  <tr><td>1</td><td>测站任务书 / 测报方案</td><td>相关测站任务书、测报方案等制度文件</td><td>PDF / Word</td><td>水资源科 / 测站</td></tr>
+</table>
+
+<h2>附：需与水资源科确认的口径</h2>
+<ol style="font-size:10.5pt; line-height:1.9;">
+  <li>「最低水位 / 流量」：瞬时最低，还是日最低日均值？</li>
+  <li>「月最低」：月内日平均值的最小值，还是当月瞬时最低？</li>
+  <li>「目标保障率」达标判定：日均 ≥ 目标，还是瞬时不低于目标？</li>
+  <li>月报达标分级：完全达标 / 基本达标的阈值（95% / 98%？）</li>
+  <li>流量断面的「水位—流量关系线」由谁提供、是否随季节 / 汛期更新？</li>
+  <li>质控数据确认时限：默认确认昨日？截止到当天几点？</li>
+</ol>
+
+</body>
+</html>

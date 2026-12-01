@@ -1,10 +1,65 @@
 import { fileURLToPath, URL } from 'node:url'
+import { createReadStream, existsSync, statSync } from 'node:fs'
+import { join, extname, normalize, sep } from 'node:path'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
+/**
+ * ArcGIS JS API 3.31 不放进本项目：开发时用中间件把 /ArcGis/* 转发到外部目录。
+ * 可用环境变量 ARCGIS_DIR 指定 SDK 根目录（含 3.31 子目录）。
+ */
+const ARCGIS_DIR = normalize(
+  process.env.ARCGIS_DIR ||
+  'D:/项目/上海水文/数字孪生苏州河/Project/Web/swzzLargeScreenSzh/public/ArcGis'
+)
+
+const MIME = {
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.html': 'text/html; charset=utf-8',
+  '.map': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.eot': 'application/vnd.ms-fontobject'
+}
+
+/** 把 /ArcGis/* 映射到外部 SDK 目录 */
+function arcgisStatic() {
+  return {
+    name: 'arcgis-static',
+    configureServer(server) {
+      server.middlewares.use('/ArcGis', (req, res, next) => {
+        const rel = decodeURIComponent((req.url || '/').split('?')[0])
+        const file = normalize(join(ARCGIS_DIR, rel))
+        // 防目录穿越
+        if (!file.startsWith(ARCGIS_DIR.endsWith(sep) ? ARCGIS_DIR : ARCGIS_DIR + sep)) {
+          res.statusCode = 403
+          res.end('forbidden')
+          return
+        }
+        if (!existsSync(file) || !statSync(file).isFile()) {
+          next()
+          return
+        }
+        res.setHeader('Content-Type', MIME[extname(file).toLowerCase()] || 'application/octet-stream')
+        res.setHeader('Cache-Control', 'no-cache')
+        createReadStream(file).pipe(res)
+      })
+    }
+  }
+}
+
 // 演示版：无接口，不配置任何代理，数据全部前端内置
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [vue(), arcgisStatic()],
   base: './',
   resolve: {
     alias: {
