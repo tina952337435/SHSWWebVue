@@ -93,7 +93,7 @@ const TEMPLATE_URL = `${import.meta.env.BASE_URL}templates/boundary-monthly.pdf`
 const router = useRouter()
 
 /** 添加：跳到月报生成页 */
-function addReport() { router.push('/zp/brgen') }
+function addReport() { router.push('/swjc/brgen') }
 
 const fYear = ref('all')
 const fMonth = ref('all')

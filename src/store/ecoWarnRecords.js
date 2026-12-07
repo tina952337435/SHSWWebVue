@@ -77,3 +77,9 @@ export function advanceRecord(id) {
     persist()
   }
 }
+
+/** 删除一条调度记录 */
+export function removeRecord(id) {
+  const i = records.value.findIndex((x) => x.id === id)
+  if (i >= 0) { records.value.splice(i, 1); persist() }
+}

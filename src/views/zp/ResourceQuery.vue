@@ -44,7 +44,7 @@
         {{ t.n }}
       </button>
       <div class="q-tabs-ops">
-        <button class="mc-link" type="button" @click="modelVisible = true">⚡ 慧水模型计算</button>
+        <!-- <button class="mc-link" type="button" @click="modelVisible = true">⚡ 慧水模型计算</button> -->
         <ExportButton @export="exportCsv" />
       </div>
     </div>
@@ -82,20 +82,27 @@ import { AREA_ADM, AREA_ZONE, KM2_TO_YIM3 } from '@/data/area'
 import { SLP_NAMES, AREA_SLP, SLP_RES } from '@/data/slpResources'
 import { downloadCsv } from '@/utils/csv'
 
-// 指标口径与三调数据保持一致：降水量 / 地表水资源量 / 水资源总量
+// 指标口径按《上海市水资源公报》
 const METRICS = [
   { k: 'p', n: '降水量', u: 'mm' },
+  { k: 'ev', n: '蒸发量', u: 'mm' },
   { k: 's', n: '地表水资源量', u: '亿m³' },
-  { k: 't', n: '水资源总量', u: '亿m³' }
+  { k: 'g', n: '地下水资源量', u: '亿m³' },
+  { k: 't', n: '本地水资源总量', u: '亿m³' },
+  { k: 'in', n: '来水量', u: '亿m³' }
 ]
 
-const DIM_N = { city: '全市', adm: '行政分区', zone: '水资源分区', slp: '水利片' }
+const DIM_N = { city: '全市', adm: '行政分区', zone: '水资源分区', slp: '水利片', th: '太湖流域', cj: '长江干流' }
 
-// 指标 → 该指标下可用的统计维度（水资源分区只统计水资源总量）
+// 指标 → 该指标下可用的统计维度
 const MET_DIMS = {
-  p: ['city', 'adm', 'slp'],
-  s: ['city', 'adm', 'slp'],
-  t: ['city', 'adm', 'zone', 'slp']
+  // 公报口径只有全市 / 行政分区 / 水资源分区（无水利片）
+  p: ['city', 'adm', 'zone'],
+  ev: ['city'],
+  s: ['city', 'adm', 'zone'],
+  g: ['city', 'adm', 'zone'],
+  t: ['city', 'adm', 'zone'],
+  in: ['th', 'cj']
 }
 
 const ADM_NAMES = ['中心城区', '浦东新区', '闵行区', '宝山区', '嘉定区', '金山区', '松江区', '青浦区', '奉贤区', '崇明区']
@@ -119,7 +126,8 @@ function cell(v, d) { return v != null ? nf(v, d) : '<span class="muted">—</sp
 const tabs = computed(() => {
   const m = METRICS.find((x) => x.k === QS.metric)
   if (!m) return []
-  return (MET_DIMS[m.k] || []).map((d) => ({ key: `${m.k}:${d}`, n: `${DIM_N[d]}${m.n}`, m, dim: d }))
+  // 指标已在上方选择，页签只显示维度名
+  return (MET_DIMS[m.k] || []).map((d) => ({ key: `${m.k}:${d}`, n: DIM_N[d], m, dim: d }))
 })
 
 const activeTab = computed(() => tabs.value.find((t) => t.key === QS.tab) || tabs.value[0] || null)

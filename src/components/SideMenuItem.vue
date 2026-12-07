@@ -9,6 +9,7 @@
       :key="c.k"
       :node="c"
       :base="index"
+      :root="root"
       :icons="icons"
     />
   </el-sub-menu>
@@ -23,11 +24,15 @@ import { computed } from 'vue'
 
 const props = defineProps({
   node: { type: Object, required: true },
-  base: { type: String, required: true },
+  base: { type: String, required: true },   // 父级路径（分组用，用于展开/高亮跟踪）
+  root: { type: String, required: true },   // 模块根路径（叶子项的扁平路由前缀，如 /zp）
   icons: { type: Object, default: () => ({}) }
 })
 
-const index = computed(() => `${props.base}/${props.node.k}`)
 const hasChildren = computed(() => Array.isArray(props.node.children) && props.node.children.length > 0)
 const icon = computed(() => props.icons[props.node.k])
+// 分组：用父级路径嵌套；叶子：用扁平路由路径，与 router 配置一致
+const index = computed(() =>
+  hasChildren.value ? `${props.base}/${props.node.k}` : `${props.root}/${props.node.k}`
+)
 </script>

@@ -42,7 +42,7 @@
         </div>
         <div class="io-stat">
           <div class="st-l">期间最低</div>
-          <div class="st-v">{{ overall ? overall.min.toFixed(2) : '—' }}<span class="st-u">m</span></div>
+          <div class="st-v" style="color:#e5484d">{{ overall ? overall.min.toFixed(2) : '—' }}<span class="st-u">m</span></div>
           <div v-if="overall" class="st-d">{{ overall.minLabel }}</div>
         </div>
         <div class="io-stat">

@@ -1637,7 +1637,7 @@ onBeforeUnmount(() => {
 
 /* 右侧明细 */
 .side-tab { z-index: 9; }
-.gis.side-open .side-tab { right: 530px; }
+.gis.side-open .side-tab { right: 520px; }
 .gis-side {
   position: absolute;
   top: 10px;

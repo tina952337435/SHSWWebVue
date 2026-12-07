@@ -67,9 +67,6 @@
         </div>
         <div class="tr-foot">上海市水文总站<br />{{ detail.time.slice(0, 10) }}</div>
       </div>
-      <template #footer>
-        <button class="btn-plain" type="button" @click="showDetail = false">关闭</button>
-      </template>
     </el-dialog>
   </div>
 </template>

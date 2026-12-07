@@ -134,7 +134,7 @@
         <div class="tl">图例 <span class="ar">{{ legendOpen ? '▾' : '▸' }}</span></div>
         <div v-show="legendOpen" class="lg-body">
           <div class="row"><i class="ok"></i> 达标断面</div>
-          <div class="row"><i class="warn"></i> 低于目标（跳动）</div>
+          <div class="row"><i class="warn"></i> 低于目标</div>
           <div class="row"><i class="aux"></i> 国家重点河湖</div>
         </div>
       </div>
@@ -163,61 +163,24 @@
         <span class="lb">{{ sideOpen ? '收起' : '明细' }}</span>
       </button>
 
-      <!-- 预警发布按钮 -->
-      <button class="wl-pub" type="button" @click.stop="openWarn">⚠ 预警发布</button>
-
-      <!-- 预警发布弹窗 -->
-      <div v-if="warnModal.show" class="wl-mask" @click.self="closeWarn">
-        <div class="wl-pop" @click.stop>
-          <div class="wl-pop-hd">
-            <div>
-              <div class="wl-pop-title">⚠ 预警发布</div>
-              <div class="wl-pop-sub">对低于目标或预降水位的断面发布预警通知</div>
-            </div>
-            <button class="wl-x" type="button" @click="closeWarn">×</button>
-          </div>
-          <div class="wl-pop-bd">
-            <div class="wl-field">
-              <label>断面</label>
-              <select v-model="warnModal.section">
-                <option value="" disabled>请选择断面</option>
-                <optgroup label="上海市重点河道">
-                  <option v-for="s in WL_SECTIONS" :key="s.name" :value="s.name">{{ s.name }}（{{ s.district }}）</option>
-                </optgroup>
-                <optgroup label="国家重点河湖">
-                  <option v-for="s in WL_AUX" :key="s.name" :value="s.name">{{ s.name }}</option>
-                </optgroup>
-              </select>
-            </div>
-            <div class="wl-field">
-              <label>预降水位</label>
-              <input v-model="warnModal.level" type="number" step="0.01" min="0" placeholder="0.00" />
-              <span class="wl-unit">m</span>
-            </div>
-            <div class="wl-field">
-              <label>情况说明</label>
-              <textarea v-model="warnModal.desc" rows="4" placeholder="请说明预降原因（防汛预降 / 工程调度 / 突发水污染等）"></textarea>
-            </div>
-          </div>
-          <div class="wl-pop-ft">
-            <button class="wl-btn" type="button" @click="closeWarn">取消</button>
-            <button class="wl-btn primary" type="button" :disabled="!warnModal.section" @click="submitWarn">发布</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- 年度过程线弹窗 -->
+      <!-- 断面弹窗：过程线 / 质控数据 -->
       <div v-if="annual.show" class="an-mask" @click.self="closeAnnual">
         <div class="an-pop" @click.stop>
           <div class="an-hd">
             <div>
-              <div class="an-title">{{ annualData ? annualData.name : '' }} · 年度过程线</div>
-              <div v-if="annualData" class="an-sub">{{ WL_START }} — {{ WL_DATE }} · 共 {{ annualData.days }} 天</div>
+              <div class="an-title">{{ annual.name }}</div>
             </div>
             <button class="an-x" type="button" @click="closeAnnual">×</button>
           </div>
 
-          <div v-if="annualData" class="an-bd">
+          <!-- 页签 -->
+          <div class="an-tabs">
+            <span :class="{ on: annualTab === 'line' }" @click="annualTab = 'line'">过程线</span>
+            <span :class="{ on: annualTab === 'qc' }" @click="annualTab = 'qc'">质控数据</span>
+            <span :class="{ on: annualTab === 'dispatch' }" @click="annualTab = 'dispatch'">调度记录</span>
+          </div>
+
+          <div v-if="annualTab === 'line' && annualData" class="an-bd">
             <div class="an-stats">
               <div class="an-stat">
                 <span>期间均值</span>
@@ -242,10 +205,55 @@
             </div>
           </div>
 
-          <div class="an-ft">
-            <button class="an-btn" type="button" @click="closeAnnual">关闭</button>
+          <!-- 质控数据页签 -->
+          <div v-else-if="annualTab === 'qc'" class="an-qc">
+            <div class="qc-cond">
+              <label>月份</label>
+              <input v-model="qcMonth" type="month" />
+              <span class="qc-sp"></span>
+              <button class="qc-ok" type="button" @click="confirmQcMonth">确认提交</button>
+            </div>
+            <div class="qc-cal-wrap">
+              <QualityCalendar :station="qcStation" :month="qcMonth" />
+            </div>
+          </div>
+
+          <!-- 调度记录页签 -->
+          <div v-else-if="annualTab === 'dispatch'" class="an-dispatch">
+            <div class="dp-bar">
+              <span class="dp-t">共 {{ dispatchRows.length }} 条</span>
+              <button class="dp-add" type="button" @click="dispatchModal = true">＋ 添加</button>
+            </div>
+            <div class="dp-scroll">
+              <table class="dt">
+                <thead>
+                  <tr>
+                    <th style="width: 56px">序号</th>
+                    <th style="width: 160px">填写时间</th>
+                    <th class="num" style="width: 120px">预降水位(m)</th>
+                    <th>情况说明</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(r, i) in dispatchRows" :key="r.id">
+                    <td class="muted">{{ i + 1 }}</td>
+                    <td>{{ r.time }}</td>
+                    <td class="num">{{ r.level || '—' }}</td>
+                    <td class="desc">{{ r.desc }}</td>
+                  </tr>
+                  <tr v-if="!dispatchRows.length">
+                    <td colspan="4" class="empty">暂无调度记录</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
+
+        <WarnPublishModal
+          v-model="dispatchModal"
+          :default-section="annual.name"
+        />
       </div>
 
       <!-- 操作提示 toast -->
@@ -269,15 +277,14 @@
               <tr><th>站点</th><th>指标</th><th class="num">当前值</th><th class="num">目标值</th><th>状态</th></tr>
             </thead>
             <tbody>
-              <tr v-for="a in auxRows()" :key="a.name">
-                <td style="text-align:left">
+              <tr v-for="(a, i) in auxRows()" :key="`${a.name}-${a.metric}-${i}`">
+                <td v-if="a.showName" :rowspan="a.rowSpan" style="text-align:left">
                   <b>{{ a.name }}</b>
-                  <div v-if="a.cl != null" class="muted" style="font-size:11px">氯离子 {{ fmt(a.cl, 0) }} mg/L</div>
                 </td>
                 <td class="muted">{{ a.metric }}</td>
                 <td class="num">{{ fmt(a.cur, a.unit === 'm' ? 2 : 0) }} {{ a.unit }}</td>
                 <td class="num">{{ fmt(a.tgt, a.unit === 'm' ? 2 : 0) }} {{ a.unit }}</td>
-                <td><span :class="['tag', a.below ? 'warn' : 'ok']">{{ a.below ? '低于目标' : '达标' }}</span></td>
+                <td><span :class="['tag', a.below ? 'warn' : 'ok']">{{ a.below ? '不达标' : '达标' }}</span></td>
               </tr>
             </tbody>
           </table>
@@ -321,11 +328,14 @@
 <script setup>
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { WL_SECTIONS, WL_AUX, WL_ALL, WL_TIME, isBelow, stationMetric, sectionRows, auxRows } from '@/data/waterLevel'
-import { publish } from '@/store/ecoWarnRecords'
 import BarChart from '@/components/BarChart.vue'
 import { ECO_SECTIONS } from '@/data/ecoFlow'
 import { levelOf, flowOf, listDays, latestOverview } from '@/data/ecoWarn'
 import { tileUrl, nextTileBase } from '@/utils/mapProj'
+import { confirmMonth } from '@/store/ecoConfirm'
+import QualityCalendar from './components/QualityCalendar.vue'
+import WarnPublishModal from './components/WarnPublishModal.vue'
+import { records as dispatchRecords } from '@/store/ecoWarnRecords'
 
 /* ================= 投影：上海2000 城建坐标（与一张图瓦片格网一致） ================= */
 const CJ = { ax: 95192.4, bx: -28.79, cx: -11561907.8, ay: 50.97, by: 110872.1, cy: -3469339.4 }
@@ -354,20 +364,24 @@ const TILE_FALLBACK = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canv
 const fallbackUrl = (z, x, y) => `${TILE_FALLBACK}/${z}/${y}/${x}`
 const tileErr = ref(0)
 const tileOk = ref(false)
+const tileVer = ref(0) // 切换瓦片源后自增，触发瓦片重算
 const useFallback = computed(() => !tileOk.value && tileErr.value >= 3)
 /** 瓦片连续失败：先尝试切换到下一个瓦片源（同源反代 → 直连），全部失败才退到备用底图 */
 function onTileError() {
   if (tileOk.value) return
   tileErr.value += 1
-  if (tileErr.value >= 3 && nextTileBase()) tileErr.value = 0
+  if (tileErr.value >= 3 && nextTileBase()) {
+    tileErr.value = 0
+    tileVer.value += 1
+  }
 }
 function onTileLoad() { tileOk.value = true }
 
 /* ================= 缩放 / 平移 ================= */
 const mapRef = ref(null)
 const mapWrap = ref(null)
-const sideOpen = ref(false)
-const legendOpen = ref(false)
+const sideOpen = ref(true)
+const legendOpen = ref(true)
 const view = reactive({ x: 0, y: 0, w: MW, h: MH })
 const vb = computed(() => `${view.x.toFixed(1)} ${view.y.toFixed(1)} ${view.w.toFixed(1)} ${view.h.toFixed(1)}`)
 const scaleK = computed(() => Number((view.w / MW).toFixed(4)))
@@ -397,13 +411,15 @@ function viewAR() { return px.w && px.h ? px.w / px.h : MW / MH }
 let fitted = false
 function fitView() {
   const ar = viewAR()
-  const pad = 0.9
+  // 0.45 = 视野宽度为市域 45%，相当于默认放大一级（比原 0.9 再放大 2 倍）
+  const pad = 0.7
   let w = MW * pad
   let h = w / ar
   if (h < MH * pad) { h = MH * pad; w = h * ar }
   view.w = w
   view.h = h
-  view.x = (MW - w) / 2
+  // 中心点左移（减小 x，视野向西/地图左侧内容右移），让主城区更居中
+  view.x = (MW - w) / 2 * 0.1
   view.y = (MH - h) / 2
 }
 function setAspect() {
@@ -480,6 +496,7 @@ function viewBoxCJ() {
   return { gx0, gx1, gy0, gy1 }
 }
 const tiles = computed(() => {
+  tileVer.value // 依赖瓦片源版本，切换源后重新生成 URL
   const z = tileZ.value
   const n = 2 ** z
   const out = []
@@ -600,9 +617,7 @@ const rendered = computed(() => {
     const c = warn ? '#e5484d' : s.diamond ? '#26a869' : '#017de4'
     const on = FS.sel === s.name
     const r = on ? 5 : s.diamond ? 4 : 3.6
-    const val = m
-      ? `${fmt(m.cur, m.kind === 'q' ? 0 : 2)} ${m.unit} · 目标 ${fmt(m.tgt, m.kind === 'q' ? 0 : 2)} ${m.unit}`
-      : null
+    const val = m ? `${fmt(m.cur, m.kind === 'q' ? 0 : 2)} ${m.unit}` : null
     const nmw = textW(s.name) + 7
     const vw = showVal && val ? textW(val) + 7 : 0
     const w = Math.max(nmw, vw)
@@ -766,24 +781,35 @@ function openAnnual(name) {
   annual.name = name
   annual.idx = idx
   annual.show = true
+  annualTab.value = 'line'
+  prepareQc()
 }
 function closeAnnual() { annual.show = false }
 
-/* ================= 预警发布 ================= */
-const warnModal = reactive({ show: false, section: '', level: '', desc: '' })
-function openWarn() {
-  warnModal.section = ''
-  warnModal.level = ''
-  warnModal.desc = ''
-  warnModal.show = true
+/* ---------- 弹窗内的「质控数据」页签 ---------- */
+const annualTab = ref('line')
+const qcMonth = ref('')
+/** 弹窗内质控使用的断面名（ECO_SECTIONS 口径，如 淀山湖·元荡 → 元荡） */
+const qcStation = computed(() => (annual.idx >= 0 ? ECO_SECTIONS[annual.idx].name : ''))
+
+function prepareQc() {
+  const d = new Date()
+  d.setDate(1)
+  d.setMonth(d.getMonth() - 1)
+  qcMonth.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 }
-function closeWarn() { warnModal.show = false }
-function submitWarn() {
-  if (!warnModal.section) return
-  publish({ section: warnModal.section, level: warnModal.level, desc: warnModal.desc })
-  closeWarn()
-  showToast(`预警已发布：${warnModal.section}${warnModal.level ? '（预降 ' + warnModal.level + ' m）' : ''}`)
+
+function confirmQcMonth() {
+  if (!qcStation.value) return
+  confirmMonth(qcStation.value, qcMonth.value)
+  showToast(`已提交 ${qcStation.value} ${qcMonth.value} 质控数据`)
 }
+
+/* ---------- 弹窗内的「调度记录」页签 ---------- */
+const dispatchModal = ref(false)
+const dispatchRows = computed(() =>
+  dispatchRecords.value.filter((r) => r.section === annual.name)
+)
 
 const toast = reactive({ show: false, text: '' })
 let toastTimer = null
@@ -796,7 +822,6 @@ function showToast(text) {
 
 function onKey(e) {
   if (e.key !== 'Escape') return
-  if (warnModal.show) { closeWarn(); return }
   if (annual.show) { closeAnnual(); return }
   clearSel()
 }
@@ -851,9 +876,56 @@ function hideTip() { tip.show = false }
   padding: 22px; background: rgba(13, 35, 58, .36);
 }
 .an-pop {
-  width: min(760px, 96%); overflow: hidden; background: #fff;
+  width: min(1180px, 96%);
+  height: 88vh; max-height: calc(100vh - 48px);
+  overflow: hidden; background: #fff;
   border-radius: 10px; box-shadow: 0 24px 60px rgba(10, 35, 60, .4);
+  display: flex; flex-direction: column;
 }
+
+/* 弹窗页签 */
+.an-tabs {
+  flex: none; display: flex; gap: 4px; padding: 0 18px;
+  border-bottom: 1px solid #e6ebf2;
+}
+.an-tabs span {
+  padding: 8px 16px; font-size: 14px; color: #5b6b7b; cursor: pointer; user-select: none;
+  border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.an-tabs span:hover { color: #017de4; }
+.an-tabs span.on { color: #017de4; border-bottom-color: #017de4; font-weight: 700; }
+
+/* 质控页签 */
+.an-qc { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 10px 16px 10px; gap: 8px; }
+.qc-cond { flex: none; display: flex; align-items: center; gap: 10px; }
+.qc-cond label { font-size: 13px; color: #5b6b7b; }
+.qc-cond input[type="month"] {
+  height: 32px; padding: 0 10px; border: 1px solid #dbe2ea; border-radius: 6px;
+  font-size: 13.5px; font-family: inherit; color: #303133; outline: none; background: #fff;
+}
+.qc-cond input:focus { border-color: #017de4; }
+.qc-sp { flex: 1; }
+.qc-ok {
+  height: 32px; padding: 0 16px; border: none; border-radius: 6px;
+  background: #017de4; color: #fff; font-size: 13.5px; font-weight: 600;
+  font-family: inherit; cursor: pointer;
+}
+.qc-ok:hover { background: #0b6bb5; }
+.qc-cal-wrap { flex: 1; min-height: 0; display: flex; }
+
+/* 调度记录页签 */
+.an-dispatch { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 18px 0; gap: 10px; }
+.dp-bar { flex: none; display: flex; align-items: center; }
+.dp-t { font-size: 13px; color: #8296a8; }
+.dp-add {
+  margin-left: auto; height: 32px; padding: 0 16px; border: 1px solid #017de4;
+  border-radius: 6px; background: #fff; color: #017de4; font-size: 13.5px;
+  font-family: inherit; cursor: pointer;
+}
+.dp-add:hover { background: #eaf4fe; }
+.dp-scroll { flex: 1; min-height: 0; overflow: auto; }
+.dp-scroll table.dt td { height: 40px; }
+.dp-scroll .desc { text-align: left; max-width: 520px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .an-hd {
   display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
   padding: 18px 22px 14px; background: linear-gradient(135deg, #1c86e8, #005db8); color: #fff;
@@ -866,7 +938,7 @@ function hideTip() { tip.show = false }
   background: rgba(255, 255, 255, .12); color: #fff; font-size: 18px; line-height: 1; cursor: pointer;
 }
 .an-x:hover { background: rgba(255, 255, 255, .28); }
-.an-bd { padding: 18px 22px 4px; }
+.an-bd { flex: 1; min-height: 0; overflow: auto; padding: 18px 22px 4px; }
 .an-stats { display: flex; gap: 10px; }
 .an-stat {
   flex: 1; padding: 9px 12px; border: 1px solid #dde8f7; border-radius: 6px;
@@ -903,6 +975,14 @@ function hideTip() { tip.show = false }
   width: 9px; height: 9px; border-radius: 0; background: #26a869; transform: rotate(45deg);
   box-shadow: 0 0 0 2px rgba(38, 168, 105, .16); margin: 1px;
 }
+
+/* 国家重点河湖：站点名后的氯离子指标（同格内显示，不另占一行） */
+.cl-inline {
+  margin-left: 6px; padding: 0 6px; border-radius: 8px;
+  font-size: 11px; line-height: 16px; color: #7b8794; background: #eef2f7;
+  white-space: nowrap;
+}
+.cl-inline.warn { color: #b06a1a; background: #fdf3e4; }
 
 /* 表格状态标签 */
 .tag.warn,

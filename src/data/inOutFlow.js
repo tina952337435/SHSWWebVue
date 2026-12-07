@@ -11,22 +11,28 @@ export const IO_TREE = [
     k: 'g-hs',
     n: '沪苏边界',
     children: [
-      { k: 'st-jz', n: '太浦河·金泽', q: 120, dir: 1 },
-      { k: 'st-zt', n: '苏州河·赵屯', q: 55, dir: -1, flip: true },
-      { k: 'st-lhz', n: '浏河·浏河闸', q: 70, dir: -1 },
-      { k: 'st-gc', n: '蕰藻浜·顾村', q: 45, dir: 1 },
-      { k: 'st-hd', n: '吴淞江·黄渡', q: 60, dir: -1, flip: true }
+      { k: 'st-yt', n: '盐铁塘·盐铁塘北闸', q: 40, dir: -1, lon: 121.2, lat: 31.4 },
+      { k: 'st-zt', n: '吴淞江·赵屯', q: 55, dir: -1, flip: true, lon: 121.24, lat: 31.26 },
+      { k: 'st-zsg', n: '珠砂港·商榻北', q: 45, dir: -1, lon: 120.95, lat: 31.13 },
+      { k: 'st-jsg', n: '急水港·商榻', q: 38, dir: -1, lon: 120.92, lat: 31.07 },
+      { k: 'st-jz', n: '太浦河·金泽', q: 120, dir: 1, lon: 120.95, lat: 30.97 }
     ]
   },
   {
     k: 'g-hz',
     n: '沪浙边界',
     children: [
-      { k: 'st-spdq', n: '黄浦江·松浦大桥', q: 310, dir: 1 },
-      { k: 'st-msd', n: '平申线·米市渡', q: 95, dir: 1 },
-      { k: 'st-zj', n: '胥浦塘·朱泾', q: 40, dir: 1 },
-      { k: 'st-fj', n: '六里塘·枫泾', q: 35, dir: -1 },
-      { k: 'st-lt', n: '红旗塘·练塘', q: 28, dir: 1 }
+      { k: 'st-yht', n: '俞汇塘·联农', q: 30, dir: -1, lon: 121.07, lat: 30.87 },
+      { k: 'st-dzt', n: '大蒸塘·三和', q: 26, dir: -1, lon: 121.06, lat: 30.94 },
+      { k: 'st-ft', n: '范塘·新元', q: 24, dir: -1, lon: 121.02, lat: 30.89 },
+      { k: 'st-pzt', n: '蒲泽塘·中洪', q: 22, dir: -1, lon: 121.09, lat: 30.85 },
+      { k: 'st-qxj', n: '七仙泾·枫泾', q: 35, dir: 1, lon: 121.0, lat: 30.9 },
+      { k: 'st-xzt', n: '秀州塘·枫泾工业区', q: 32, dir: -1, lon: 121.03, lat: 30.86 },
+      { k: 'st-mzg', n: '面杖港·新义', q: 26, dir: -1, lon: 121.07, lat: 30.83 },
+      { k: 'st-xpt', n: '胥浦塘·蒋古渡', q: 40, dir: 1, lon: 121.1, lat: 30.81 },
+      { k: 'st-llt', n: '六里塘·马家宅', q: 35, dir: -1, lon: 121.04, lat: 30.87 },
+      { k: 'st-hgj', n: '惠高泾·廊下', q: 30, dir: 1, lon: 121.14, lat: 30.79 },
+      { k: 'st-hgt', n: '黄姑塘·黄姑塘闸', q: 28, dir: 1, lon: 121.17, lat: 30.77 }
     ]
   },
   {
@@ -72,26 +78,25 @@ const round2 = (v) => Math.round(v * 100) / 100
 const daysInMonth = (y, m) => new Date(y, m, 0).getDate()
 const pad = (n) => String(n).padStart(2, '0')
 
-/** 某站某日的净流量（m³/s，正 = 出上海，负 = 入上海） */
-function signedFlow(st, year, month, day) {
+/**
+ * 某站某日的出、入水量（亿 m³，均为正）。
+ * 边界河道都是感潮河道，一天内既有落潮（出）也有涨潮（入），净水量 = 出 − 入。
+ */
+function outInVolumes(st, year, month, day) {
   // 汛期（6—9 月）偏大
   const season = 1 + 0.3 * Math.sin(((month - 4) / 12) * Math.PI * 2)
-  const noise = 0.88 + h(year, month, day, st.idx) * 0.24
+  const base = (st.q * season * 86400) / 1e8
   let dir = st.dir
-  let amp = 1
   // 长江口涌潮倒灌：同一潮汛日各口门同时由出转入
-  if (st.tidal && h(year, month, day, 777) < st.tidal) {
-    dir = -1
-    amp = 1.15
-  }
+  if (st.tidal && h(year, month, day, 777) < st.tidal) dir = -1
   // 感潮河段偶尔倒流
   if (st.flip && h(year, month, day, st.idx + 40) > 0.55) dir = -dir
-  return st.q * season * noise * dir * amp
-}
-
-/** 某站某日的水量（亿 m³，正 = 出，负 = 入） */
-function volumeOf(st, year, month, day) {
-  return (signedFlow(st, year, month, day) * 86400) / 1e8
+  // 主流向 0.9~1.2，反向 0.25~0.5，保证每天出、入都有量
+  const dom = 0.9 + h(year, month, day, st.idx) * 0.3
+  const rev = 0.25 + h(year, month, day, st.idx + 23) * 0.25
+  return dir > 0
+    ? { out: base * dom, inn: base * rev }
+    : { out: base * rev, inn: base * dom }
 }
 
 /** 'YYYY-MM-DD' → { y, m, d } */
@@ -212,15 +217,19 @@ export function calcInOut(scale, start, end, keys) {
     let out = 0
     let inn = 0
     const stationNets = sts.map(() => 0)
+    const stationOut = sts.map(() => 0)
+    const stationInn = sts.map(() => 0)
     for (let m = p.m0; m <= p.m1; m++) {
       const from = m === p.m0 ? p.d0 : 1
       const to = m === p.m1 ? p.d1 : daysInMonth(p.y, m)
       for (let d = from; d <= to; d++) {
         sts.forEach((st, si) => {
-          const v = volumeOf(st, p.y, m, d)
-          if (v >= 0) out += v
-          else inn -= v
-          stationNets[si] += v
+          const v = outInVolumes(st, p.y, m, d)
+          out += v.out
+          inn += v.inn
+          stationOut[si] += v.out
+          stationInn[si] += v.inn
+          stationNets[si] += v.out - v.inn
         })
       }
     }
@@ -230,7 +239,9 @@ export function calcInOut(scale, start, end, keys) {
       out: round2(out),
       inn: round2(inn),
       net: round2(stationNetsRounded.reduce((a, b) => a + b, 0)),
-      stationNets: stationNetsRounded
+      stationNets: stationNetsRounded,
+      stationOut: stationOut.map(round2),
+      stationInn: stationInn.map(round2)
     }
   })
 
@@ -239,13 +250,17 @@ export function calcInOut(scale, start, end, keys) {
       out: a.out + r.out,
       inn: a.inn + r.inn,
       net: a.net + r.net,
-      stationNets: a.stationNets.map((v, i) => v + (r.stationNets[i] || 0))
+      stationNets: a.stationNets.map((v, i) => v + (r.stationNets[i] || 0)),
+      stationOut: a.stationOut.map((v, i) => v + (r.stationOut[i] || 0)),
+      stationInn: a.stationInn.map((v, i) => v + (r.stationInn[i] || 0))
     }),
-    { out: 0, inn: 0, net: 0, stationNets: sts.map(() => 0) }
+    { out: 0, inn: 0, net: 0, stationNets: sts.map(() => 0), stationOut: sts.map(() => 0), stationInn: sts.map(() => 0) }
   )
   total.out = round2(total.out)
   total.inn = round2(total.inn)
   total.stationNets = total.stationNets.map(round2)
+  total.stationOut = total.stationOut.map(round2)
+  total.stationInn = total.stationInn.map(round2)
   total.net = round2(total.stationNets.reduce((a, b) => a + b, 0))
 
   // 净水量绝对值最大的一期

@@ -74,6 +74,7 @@
             :key="it.k"
             :node="it"
             :base="menuBase"
+            :root="menuBase"
             :icons="SUB_ICONS"
           />
         </el-menu>
@@ -92,7 +93,7 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   Odometer, Cloudy, DataAnalysis, Histogram, Document,
   User, ArrowDown, Fold, Expand, Switch, Bell, TrendCharts, Cpu,
-  Location, OfficeBuilding, Tickets, Ship, Collection, Setting
+  Location, OfficeBuilding, Tickets, Ship, Collection, Setting, Connection
 } from '@element-plus/icons-vue'
 import { SYS_TITLE, MODULES, SUBMENUS } from '@/config/menu'
 import SideMenuItem from '@/components/SideMenuItem.vue'
@@ -113,11 +114,10 @@ const activeModule = computed(() => {
 const activeSub = computed(() => {
   // 水情预报的菜单 index 是完整路径
   if (activeModule.value === 'swyb') return route.path
-  // 月报生成页由对应月报管理进入，菜单仍高亮该项
-  if (route.path === '/zp/stlrb') return '/zp/stlrmgr'
-  if (route.path === '/zp/brgen') return '/zp/brmgr'
-  // 质控数据页由「质控数据管理」进入
-  if (route.path === '/zp/qrsj') return '/zp/qcmanage'
+  // 二级页面：高亮其所属菜单项
+  if (route.path === '/zp/stlrb') return '/zp/stllreport'
+  if (route.path === '/zp/qrsj') return '/zp/stllqc'
+  if (route.path === '/swjc/brgen') return '/swjc/brmgr'
   // 水质自动监测月报：生成页由月报列表进入，菜单仍高亮该项
   if (route.path === '/szjg/szyybg') return '/szjg/szyyb'
   const s = route.params.sub || route.meta.sub || ''
@@ -146,19 +146,20 @@ const menuBase = computed(() =>
 const menuKey = computed(() =>
   activeModule.value === 'swyb' ? `swyb-${dropActive.value}` : activeModule.value
 )
-// 只默认展开第一个分组，其余分组由用户手动展开（菜单项太多时更清爽）
+// 默认展开全部分组（水资源评价的两个父级需要一眼看全）
 const openKeys = computed(() => {
-  if (activeModule.value !== 'swyb') return []
-  const first = sideMenu.value.find((n) => n.children && n.children.length)
-  return first ? [`${menuBase.value}/${first.k}`] : []
+  const groups = sideMenu.value.filter((n) => n.children && n.children.length)
+  return groups.map((n) => `${menuBase.value}/${n.k}`)
 })
 
 function goModule(k) {
-  if (k === 'home') router.push('/home')
-  else {
-    const subs = SUBMENUS[k] || []
-    router.push(subs.length ? `/${k}/${subs[0].k}` : `/${k}`)
-  }
+  if (k === 'home') { router.push('/home'); return }
+  const subs = SUBMENUS[k] || []
+  const first = subs[0]
+  if (!first) { router.push(`/${k}`); return }
+  // 一级项若带 children，进入它的第一个子项
+  const sub = first.children && first.children.length ? first.children[0].k : first.k
+  router.push(`/${k}/${sub}`)
 }
 
 // 顶栏悬浮下拉（仅 MODULES 里 drop: true 的项，目前是「水情预报」）
@@ -206,18 +207,27 @@ const SUB_ICONS = {
   szpj: Histogram,
   szyyb: Collection,
   cszb: Cpu,
-  rt: Odometer,
-  qrsj: Document,
-  qcmanage: Document,
-  qr: Histogram,
-  model: Cpu,
-  jcrl: Switch,
-  wt: DataAnalysis,
-  stll: Bell,
-  stl: TrendCharts,
-  stlrmgr: TrendCharts,
-  brmgr: Document,
+  /* 水资源评价 → 水资源评价管理 */
+  zpgl: DataAnalysis,
+  wmap: Location,
+  sanc: Histogram,
+  gongbao: Document,
+  water: TrendCharts,
   rainiso: Cloudy,
+  model: Cpu,
+  annual: Collection,
+  /* 水资源评价 → 生态流量(水位)管理 */
+  stll: Bell,
+  stllov: Odometer,
+  stllmulti: Histogram,
+  stllstat: TrendCharts,
+  slldispatch: Tickets,
+  stllflow: Connection,
+  stllreport: Document,
+  stllqc: Switch,
+  /* 水文监测 */
+  rt: Odometer,
+  brmgr: Document,
   zh: Odometer,
   zhxx: Odometer,
   sqyc: TrendCharts,

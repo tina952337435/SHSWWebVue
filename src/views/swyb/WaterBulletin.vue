@@ -71,9 +71,6 @@
           <div>{{ detail.time.slice(0, 10) }}</div>
         </div>
       </div>
-      <template #footer>
-        <button class="btn-plain" type="button" @click="showDetail = false">关闭</button>
-      </template>
     </el-dialog>
   </div>
 </template>

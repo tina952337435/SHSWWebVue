@@ -43,6 +43,11 @@ export function confirmOf(section, date) {
   return confirms.value.find((c) => c.section === section && c.date === date) || null
 }
 
+/** 该月是否已审核归档（归档后整月锁定） */
+export function isMonthArchived(month) {
+  return !!monthApproveOf(month)
+}
+
 /** 是否已审核锁定 */
 export function isApproved(section, date) {
   const c = confirmOf(section, date)
@@ -51,6 +56,7 @@ export function isApproved(section, date) {
 
 /** 提交确认：新建或更新数值，状态回到「待审核」，同时清空上一轮审核痕迹 */
 export function submitConfirm(section, date, avg, min) {
+  if (isMonthArchived(date.slice(0, 7))) return false
   const existing = confirmOf(section, date)
   if (existing && existing.status === 'approved') return false
   const time = now()
@@ -92,4 +98,119 @@ export function revokeConfirm(section, date) {
   c.auditTime = ''
   persist()
   return true
+}
+
+/* ================= 按月确认（质控管理按月审核） ================= */
+const MKEY = 'shsw-eco-month-confirm-v1'
+
+function loadMonth() {
+  try {
+    const raw = localStorage.getItem(MKEY)
+    if (raw) {
+      const arr = JSON.parse(raw)
+      if (Array.isArray(arr)) return arr
+    }
+  } catch (e) {
+    /* 忽略损坏数据 */
+  }
+  return []
+}
+
+/** 月确认记录：{ section, month(YYYY-MM), time } */
+export const monthConfirms = ref(loadMonth())
+function persistMonth() { localStorage.setItem(MKEY, JSON.stringify(monthConfirms.value)) }
+
+/** 某断面某月是否已确认 */
+export function monthConfirmOf(section, month) {
+  return monthConfirms.value.find((c) => c.section === section && c.month === month) || null
+}
+
+/** 确认某断面某月（重复确认更新时间） */
+export function confirmMonth(section, month) {
+  if (isMonthArchived(month)) return false
+  const e = monthConfirmOf(section, month)
+  if (e) { e.time = now(); persistMonth(); return true }
+  monthConfirms.value.push({ section, month, time: now() })
+  persistMonth()
+  return true
+}
+
+/** 撤销某断面某月确认 */
+export function revokeMonth(section, month) {
+  if (isMonthArchived(month)) return false
+  const i = monthConfirms.value.findIndex((c) => c.section === section && c.month === month)
+  if (i >= 0) { monthConfirms.value.splice(i, 1); persistMonth(); return true }
+  return false
+}
+
+/* ================= 按月审核 / 归档（管理员一键） ================= */
+const AKEY = 'shsw-eco-month-approve-v1'
+
+function loadApprove() {
+  try {
+    const raw = localStorage.getItem(AKEY)
+    if (raw) {
+      const arr = JSON.parse(raw)
+      if (Array.isArray(arr)) return arr
+    }
+  } catch (e) {
+    /* 忽略损坏数据 */
+  }
+  return []
+}
+
+/** 月审核记录：{ month(YYYY-MM), auditor, time } */
+export const monthApprovals = ref(loadApprove())
+function persistApprove() { localStorage.setItem(AKEY, JSON.stringify(monthApprovals.value)) }
+
+/** 某月是否已归档 */
+export function monthApproveOf(month) {
+  return monthApprovals.value.find((a) => a.month === month) || null
+}
+
+/** 一键归档：整月所有断面一次性审核通过，归档后锁定 */
+export function approveMonth(month, auditor = '管理员') {
+  if (!month || monthApproveOf(month)) return false
+  monthApprovals.value.push({ month, auditor, time: now() })
+  persistApprove()
+  return true
+}
+
+/** 撤回归档：回到待审核，数据可继续修改 */
+export function revokeMonthApprove(month) {
+  const i = monthApprovals.value.findIndex((a) => a.month === month)
+  if (i < 0) return false
+  monthApprovals.value.splice(i, 1)
+  persistApprove()
+  return true
+}
+
+/* ================= 修改日志（质控数据留痕） ================= */
+const LKEY = 'shsw-eco-change-log-v1'
+
+function loadLog() {
+  try {
+    const raw = localStorage.getItem(LKEY)
+    if (raw) {
+      const arr = JSON.parse(raw)
+      if (Array.isArray(arr)) return arr
+    }
+  } catch (e) {
+    /* 忽略损坏数据 */
+  }
+  return []
+}
+
+/** 修改日志：{ section, date, field, from, to, user, time } */
+export const changeLogs = ref(loadLog())
+function persistLog() { localStorage.setItem(LKEY, JSON.stringify(changeLogs.value)) }
+
+export function logChange({ section, date, field, from, to, user }) {
+  changeLogs.value.unshift({ section, date, field, from, to, user, time: now() })
+  persistLog()
+}
+
+/** 某断面某月的修改日志（按时间倒序） */
+export function logsOf(section, month) {
+  return changeLogs.value.filter((l) => l.section === section && l.date.startsWith(month))
 }

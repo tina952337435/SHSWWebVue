@@ -786,6 +786,43 @@ table.dt .dim { color: #8a94a3; }
 .sw-top5 .it .vl { font-weight: 700; color: var(--nav); font-variant-numeric: tabular-nums; }
 .lv.blue { color: #0b6bb5; background: #eaf3fe; border: 1px solid #c7defa; }
 
+/* ============ 通用：地图页右侧明细面板（站网一张图 / 水资源量一张图 共用） ============ */
+/* 规则：面板四周内缩 10px 悬浮在地图上，不顶排版边缘；标题栏 38px；表格用 table.dt */
+.side-panel {
+  position: absolute; top: 10px; right: 10px; bottom: 10px; z-index: 10;
+  width: 520px; background: #fff; border: 1px solid var(--bnd); border-radius: 5px;
+  box-shadow: -2px 0 14px rgba(20, 50, 80, .12);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.side-panel > .side-hd {
+  flex: none; display: flex; align-items: center; gap: 10px;
+  height: 38px; padding: 0 12px; background: #fafafa;
+  border-bottom: 1px solid #ebeef5; border-left: 3px solid var(--nav);
+}
+.side-panel > .side-hd b { font-size: 14px; font-weight: 700; color: #303133; }
+.side-panel > .side-hd .cnt { margin-left: auto; font-size: 13px; color: var(--txt3); font-weight: 400; }
+.side-panel > .side-toolbar {
+  flex: none; display: flex; align-items: center; gap: 12px;
+  padding: 7px 12px; border-bottom: 1px solid #ebeef5;
+}
+.side-panel .tb-tip { font-size: 13px; color: var(--txt3); }
+.side-panel .tb-tip b { color: #303133; }
+.side-panel .tb-ops { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.side-panel > .side-table { flex: 1; min-height: 0; overflow: auto; }
+.side-panel > .side-table table.dt th { padding: 8px 6px; font-weight: 700; }
+.side-panel > .side-table table.dt td { padding: 7px 6px; }
+.side-panel > .side-table table.dt tbody tr { cursor: pointer; }
+.side-panel > .side-page {
+  flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+  padding: 7px 12px; border-top: 1px solid #ebeef5; font-size: 13px; color: var(--txt3);
+}
+.side-panel .pg {
+  height: 24px; border: 1px solid #d6dfe9; background: #fff; border-radius: 3px;
+  font-size: 11.5px; color: #5b6b7b; cursor: pointer; padding: 0 8px;
+}
+.side-panel .pg:hover:not(:disabled) { border-color: var(--nav); color: var(--nav); }
+.side-panel .pg:disabled { opacity: .45; cursor: default; }
+
 /* ---------- 滚动条 ---------- */
 ::-webkit-scrollbar { width: 9px; height: 9px; }
 ::-webkit-scrollbar-thumb { background: #c8ccd4; border-radius: 5px; }

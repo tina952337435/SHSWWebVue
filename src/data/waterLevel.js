@@ -42,10 +42,11 @@ export function stationMetric(s) {
   return null
 }
 
-/** 是否低于目标值（水位或流量统一判定） */
+/** 是否低于目标值：水位/流量低于目标，或氯离子超限，均视为不达标 */
 export function isBelow(s) {
   const m = stationMetric(s)
-  return !!m && m.below
+  const clBad = s.cl != null && s.cl > CL_LIMIT
+  return (!!m && m.below) || clBad
 }
 
 /** 全部 12 个控制断面 */
@@ -63,19 +64,52 @@ export function sectionRows() {
   }))
 }
 
-/** 明细表行（3 个国家重点河湖） */
+/** 氯离子浓度上限（mg/L） */
+export const CL_LIMIT = 250
+
+/**
+ * 明细表行（3 个国家重点河湖）
+ * 松浦大桥同时考核「日均流量」和「氯离子浓度」两个指标，各占一行，
+ * 站名用 rowSpan 合并；任一指标不达标即该站整体不达标。
+ */
 export function auxRows() {
-  return WL_AUX.map((a) => {
+  const rows = []
+  WL_AUX.forEach((a) => {
     const m = stationMetric(a)
-    return {
+    if (a.cl == null) {
+      rows.push({
+        name: a.name,
+        showName: true,
+        rowSpan: 1,
+        metric: m.kind === 'z' ? '水位' : '日均流量',
+        cur: m.cur,
+        tgt: m.tgt,
+        unit: m.unit,
+        below: m.below
+      })
+      return
+    }
+    // 双指标：流量 + 氯离子
+    rows.push({
       name: a.name,
-      metric: m.kind === 'z' ? '水位' : '日均流量',
+      showName: true,
+      rowSpan: 2,
+      metric: '日均流量',
       cur: m.cur,
       tgt: m.tgt,
       unit: m.unit,
-      below: m.below,
-      cl: a.cl,
-      note: a.note
-    }
+      below: m.below
+    })
+    rows.push({
+      name: a.name,
+      showName: false,
+      rowSpan: 0,
+      metric: '氯离子',
+      cur: a.cl,
+      tgt: CL_LIMIT,
+      unit: 'mg/L',
+      below: a.cl > CL_LIMIT
+    })
   })
+  return rows
 }

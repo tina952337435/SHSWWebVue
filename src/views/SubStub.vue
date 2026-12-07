@@ -16,12 +16,20 @@ import { SUBMENUS } from '@/config/menu'
 const route = useRoute()
 const mod = computed(() => route.meta.mod || route.params.mod || 'zp')
 const sub = computed(() => route.params.sub || route.meta.sub || '')
-const name = computed(() => {
-  const it = (SUBMENUS[mod.value] || []).find((x) => x.k === sub.value)
-  return it ? it.n : (route.meta.title || '功能')
-})
-const desc = computed(() => {
-  const it = (SUBMENUS[mod.value] || []).find((x) => x.k === sub.value)
-  return it ? it.s : ''
-})
+
+/** 在模块菜单（含子级）里找当前项 */
+function findNode(list, key) {
+  for (const n of list || []) {
+    if (n.k === key) return n
+    if (n.children && n.children.length) {
+      const hit = findNode(n.children, key)
+      if (hit) return hit
+    }
+  }
+  return null
+}
+
+const node = computed(() => findNode(SUBMENUS[mod.value] || [], sub.value))
+const name = computed(() => (node.value ? node.value.n : (route.meta.title || '功能')))
+const desc = computed(() => (node.value ? node.value.s : ''))
 </script>

@@ -1,18 +1,19 @@
 /**
- * 慧水模型成果提取（demo 数据）
- * 流程：选年月 → 点「提取」取回模型当月计算结果；结果不合理时点「重算」，
- * 后台重新计算后再次提取（结果随之变化）。
+ * 慧水模型成果（demo 数据）
+ * 后台有定时计算程序，页面默认展示当前年月的最新成果；
+ * 结果不合理时点「重算」，后台重新计算后页面自动刷新（版本号 +1）。
  * 数据按「年月-日-小时-版本」确定性生成，同一版本结果稳定。
  */
-import { AREA_ADM } from './area'
-import { SLP_NAMES, AREA_SLP } from './slpResources'
+import { AREA_ADM, AREA_ZONE } from './area'
+import { AREA_SLP } from './slpResources'
 
 const pad = (n) => String(n).padStart(2, '0')
 
 /** 统计维度 */
 export const DIMS = [
   { k: 'adm', n: '行政区' },
-  { k: 'slp', n: '水利片' }
+  { k: 'slp', n: '水利片' },
+  { k: 'zone', n: '水资源分区' }
 ]
 
 /** 提取口径 */
@@ -60,23 +61,39 @@ function hourRef(day, hour, seed) {
   return hourVolume(day, hour, 'hour', seed) * (0.9 + hv(`${day}#${hour}#r${sd}`) * 0.16)
 }
 
-/** 按维度拆分当月总量 */
+/** 按维度拆分当月总量，并给出各类用地面积与径流深 */
 function splitByDim(total, refTotal, dimKey, seed) {
-  const areas = dimKey === 'slp' ? SLP_NAMES : Object.keys(AREA_ADM)
-  const areaMap = dimKey === 'slp' ? AREA_SLP : AREA_ADM
+  const areaMap = dimKey === 'slp' ? AREA_SLP : dimKey === 'zone' ? AREA_ZONE : AREA_ADM
+  const areas = Object.keys(areaMap)
   const sum = areas.reduce((a, n) => a + areaMap[n], 0)
   return areas.map((n, i) => {
-    const share = areaMap[n] / sum
+    const area = areaMap[n]
+    const share = area / sum
     const jitter = 0.86 + hv(`${n}#${dimKey}#${seed}`) * 0.28
     const v = +(total * share * jitter).toFixed(3)
     const ref = +(refTotal * share * jitter * (0.94 + hv(`${n}#${dimKey}#r${seed}`) * 0.1)).toFixed(3)
+
+    // 各类用地面积（km²），按单元名称确定性拆分，合计等于总面积
+    const water = +(area * (0.055 + hv(`w#${n}#${seed}`) * 0.05)).toFixed(1)
+    const paddy = +(area * (0.20 + hv(`p#${n}#${seed}`) * 0.10)).toFixed(1)
+    const dry = +(area * (0.18 + hv(`d#${n}#${seed}`) * 0.10)).toFixed(1)
+    const urban = +(area - water - paddy - dry).toFixed(1)
+
+    // 地表径流深 mm = 水量(亿m³) / 面积(km²)
+    const depth = area ? +((v * 1e5) / area).toFixed(1) : 0
+
     return {
       idx: i + 1,
       name: n,
       share: +(share * 100).toFixed(1),
       v,
       ref,
-      diff: ref ? +(((v - ref) / ref) * 100).toFixed(1) : 0
+      diff: ref ? +(((v - ref) / ref) * 100).toFixed(1) : 0,
+      water,
+      paddy,
+      dry,
+      urban,
+      depth
     }
   })
 }

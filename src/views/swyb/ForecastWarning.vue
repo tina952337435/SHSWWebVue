@@ -120,9 +120,6 @@
         <div><span>状态</span>{{ detail.status === 'active' ? '生效中' : '已解除' }}</div>
         <div class="full"><span>预警内容</span>{{ detail.content }}</div>
       </div>
-      <template #footer>
-        <button class="btn-plain" type="button" @click="showDetail = false">关闭</button>
-      </template>
     </el-dialog>
   </div>
 </template>
