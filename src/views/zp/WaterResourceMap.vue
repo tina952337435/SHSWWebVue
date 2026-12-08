@@ -86,6 +86,18 @@
 
         <!-- 边界进出水量：省界线 + 分组进出水量 + 站点 -->
         <g v-else>
+          <!-- 黄浦江 / 苏州河 加粗河道 -->
+          <path
+            v-for="r in riverPaths" :key="r.name"
+            :d="r.d"
+            :fill="r.fill"
+            :stroke="r.stroke"
+            :stroke-width="r.strokeWidth"
+            stroke-linejoin="round"
+            vector-effect="non-scaling-stroke"
+            pointer-events="none"
+          />
+
           <!-- 沪苏 / 沪浙 省界线 -->
           <path
             class="fgline"
@@ -397,6 +409,8 @@ function toRings(geometry) {
 const XZQ = ref({})
 /** 水利片名 → 环数组（SVG） */
 const SLP = ref({})
+/** 黄浦江 / 苏州河 河道面 → 环数组（SVG） */
+const RIVERS = ref({})
 
 /** 单个环 → path */
 function ringPath(ring) {
@@ -411,6 +425,18 @@ function pathOf(rings) {
   if (!rings || !rings.length) return ''
   return Array.isArray(rings[0][0]) ? rings.map(ringPath).join('') : ringPath(rings)
 }
+
+/** 黄浦江 / 苏州河 加粗河道（进出水量专题下显示） */
+const RIVER_STYLE = {
+  黄浦江: { fill: 'rgba(1,125,228,.22)', stroke: '#1a6dbb', strokeWidth: 1.6 },
+  苏州河: { fill: 'rgba(38,168,105,.22)', stroke: '#1f8a55', strokeWidth: 1.4 }
+}
+const riverPaths = computed(() =>
+  Object.keys(RIVERS.value).map((name) => {
+    const st = RIVER_STYLE[name] || RIVER_STYLE['黄浦江']
+    return { name, d: pathOf(RIVERS.value[name]), ...st }
+  })
+)
 
 /** 中心城区：黄浦、徐汇、长宁、静安、普陀、虹口、杨浦 7 区 */
 const CENTRAL_DISTRICTS = ['黄浦区', '徐汇区', '长宁区', '静安区', '普陀区', '虹口区', '杨浦区']
@@ -921,9 +947,10 @@ onMounted(async () => {
 
   // 行政区 / 水利片边界：2000 城建坐标（米）
   try {
-    const [xzq, slp] = await Promise.all([
+    const [xzq, slp, rivers] = await Promise.all([
       fetch(`${import.meta.env.BASE_URL}data/xzq2000.json`).then((r) => (r.ok ? r.json() : null)),
-      fetch(`${import.meta.env.BASE_URL}data/slp2000.json`).then((r) => (r.ok ? r.json() : null))
+      fetch(`${import.meta.env.BASE_URL}data/slp2000.json`).then((r) => (r.ok ? r.json() : null)),
+      fetch(`${import.meta.env.BASE_URL}data/黄浦江苏州河2000.json`).then((r) => (r.ok ? r.json() : null))
     ])
     if (xzq && xzq.features) {
       const m = {}
@@ -940,6 +967,14 @@ onMounted(async () => {
         if (name) m[name] = toRings(f.geometry)
       })
       SLP.value = m
+    }
+    if (rivers && rivers.features) {
+      const m = {}
+      rivers.features.forEach((f) => {
+        const name = String((f.properties && (f.properties.ENNM || f.properties.name)) || '').trim()
+        if (name) m[name] = toRings(f.geometry)
+      })
+      RIVERS.value = m
     }
   } catch (e) { /* 矢量不可用时只显示底图 */ }
 })
