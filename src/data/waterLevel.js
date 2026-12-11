@@ -52,6 +52,162 @@ export function isBelow(s) {
 /** 全部 12 个控制断面 */
 export const WL_ALL = [...WL_SECTIONS, ...WL_AUX]
 
+/* ================= 管控分类（监测总览） ================= */
+export const WL_CAT = {
+  eco: '跨省河湖生态流量(水位)管控断面',
+  alloc: '跨省江湖水量分配控制',
+  sh: '上海市重点河道控制断面'
+}
+
+/** 跨省河湖生态流量(水位)管控断面：按 水资源一级区 / 河湖 分组 */
+export const WL_ECO_GROUPS = [
+  {
+    zone: '长江区',
+    zoneSub: '（太湖流域）',
+    river: '沿江跨省水系',
+    sections: [
+      { key: '罗店', text: '罗店' },
+      { key: '嘉定南门', text: '嘉定南门' }
+    ]
+  },
+  {
+    zone: '长江区',
+    zoneSub: '（太湖流域）',
+    river: '杭嘉湖跨省水系',
+    sections: [{ key: '张堰', text: '张堰' }]
+  },
+  {
+    zone: '长江区',
+    zoneSub: '（太湖流域）',
+    river: '淀山湖·元荡',
+    sections: [{ key: '淀山湖·元荡', text: '商榻、千灯浦闸、淀浦河西闸、元荡四站平均水位' }]
+  },
+  {
+    zone: '长江区',
+    zoneSub: '（太湖流域）',
+    river: '黄浦江',
+    sections: [{ key: '松浦大桥', text: '松浦大桥' }]
+  }
+]
+
+/** 跨省江湖水量分配控制：松浦大桥（太湖流域 · 黄浦江） */
+export const WL_ALLOC_GROUPS = [
+  {
+    basin: '太湖流域',
+    river: '黄浦江',
+    sections: [{ key: '松浦大桥', text: '松浦大桥' }]
+  }
+]
+
+/** 上海市重点河道控制断面（9 个，dual=双控站点，同时纳入跨省河湖管控） */
+export const WL_SH_LIST = [
+  { key: '邬家路桥', district: '浦东新区', river: '大治河' },
+  { key: '罗店', district: '宝山区', river: '练祁河', dual: true },
+  { key: '北桥', district: '闵行区', river: '俞塘' },
+  { key: '嘉定南门', district: '嘉定区', river: '嘉定城河', dual: true },
+  { key: '张堰', district: '金山区', river: '张泾河', dual: true },
+  { key: '陈坊桥', district: '松江区', river: '辰山塘' },
+  { key: '青浦南门', district: '青浦区', river: '柘泽塘' },
+  { key: '南桥', district: '奉贤区', river: '贝港河' },
+  { key: '崇明新城', district: '崇明区', river: '老滧港' }
+]
+
+export function stationByName(name) {
+  return WL_ALL.find((s) => s.name === name) || null
+}
+
+/**
+ * 跨省河湖行：带合并（序号 / 水资源一级区 / 河湖 / 控制断面）信息；
+ * 松浦大桥拆成「日均流量 + 氯离子」两行，指标列区分。
+ */
+export function ecoRows() {
+  const rows = []
+  let seq = 0
+  WL_ECO_GROUPS.forEach((g) => {
+    seq += 1
+    const groupRows = []
+    g.sections.forEach((sec) => {
+      const st = stationByName(sec.key)
+      const m = st ? stationMetric(st) : null
+      const secRows = [{
+        text: sec.text,
+        key: sec.key,
+        st,
+        metric: m,
+        indicator: m ? (m.kind === 'z' ? '水位' : '流量') : '—',
+        below: m ? m.below : false
+      }]
+      if (st && st.cl != null) {
+        secRows.push({
+          text: sec.text,
+          key: sec.key,
+          st,
+          metric: { kind: 'cl', cur: st.cl, tgt: CL_LIMIT, unit: 'mg/L', below: st.cl > CL_LIMIT },
+          indicator: '氯离子',
+          below: st.cl > CL_LIMIT
+        })
+      }
+      secRows.forEach((r, i) => {
+        r.secSpan = i === 0 ? secRows.length : 0
+        groupRows.push(r)
+      })
+    })
+    groupRows.forEach((r, i) => {
+      rows.push({
+        ...r,
+        seq: i === 0 ? seq : '',
+        span: i === 0 ? groupRows.length : 0,
+        zone: g.zone,
+        zoneSub: g.zoneSub,
+        river: g.river
+      })
+    })
+  })
+  return rows
+}
+
+/** 跨省江湖水量分配控制行 */
+export function allocRows() {
+  const rows = []
+  let seq = 0
+  WL_ALLOC_GROUPS.forEach((g) => {
+    seq += 1
+    g.sections.forEach((sec, i) => {
+      const st = stationByName(sec.key)
+      const m = st ? stationMetric(st) : null
+      rows.push({
+        seq: i === 0 ? seq : '',
+        span: i === 0 ? g.sections.length : 0,
+        basin: g.basin,
+        river: g.river,
+        text: sec.text,
+        key: sec.key,
+        st,
+        metric: m,
+        indicator: m ? (m.kind === 'z' ? '水位' : '净泄流量') : '—',
+        below: m ? m.below : false
+      })
+    })
+  })
+  return rows
+}
+
+/** 上海市重点河道行 */
+export function shRows() {
+  return WL_SH_LIST.map((x, i) => {
+    const st = stationByName(x.key)
+    return {
+      ...st,
+      idx: i + 1,
+      district: x.district,
+      river: x.river,
+      dual: !!x.dual,
+      metric: st ? stationMetric(st) : null,
+      below: st ? isBelow(st) : false
+    }
+  })
+}
+
 const fmt = (v, d = 2) => (v == null ? '—' : Number(v).toFixed(d))
 
 /** 明细表行（9 个上海市重点河道） */

@@ -32,13 +32,14 @@
           @error="onTileError"
         />
 
-        <!-- 水利片区 -->
+        <!-- 水利片区（slp2000.json，城建坐标） -->
         <g v-if="showSlp">
           <path
-            v-for="p in SLP"
-            :key="p.n"
-            :d="slpPath[p.n]"
+            v-for="(d, name) in slpPath"
+            :key="name"
+            :d="d"
             fill="rgba(1,125,228,.04)"
+            fill-rule="evenodd"
             stroke="rgba(1,125,228,.30)"
             stroke-width="1"
             stroke-linejoin="round"
@@ -46,11 +47,27 @@
           />
         </g>
 
+        <!-- 行政区边界（xzq2000.json）：按行政区维度时常显淡边界 -->
+        <g v-if="dim === 'dist' && XZQ2000.length">
+          <path
+            v-for="(d, name) in distPath"
+            :key="'adm-' + name"
+            :d="d"
+            fill="none"
+            fill-rule="evenodd"
+            stroke="rgba(70,100,135,.22)"
+            stroke-width="1"
+            stroke-linejoin="round"
+            vector-effect="non-scaling-stroke"
+          />
+        </g>
+
         <!-- 行政区（选中高亮） -->
-        <g v-if="curAdm">
+        <g v-if="curAdm && distPath[curAdm]">
           <path
             :d="distPath[curAdm]"
             fill="rgba(1,125,228,.10)"
+            fill-rule="evenodd"
             stroke="#017de4"
             stroke-width="1.6"
             stroke-linejoin="round"
@@ -63,6 +80,7 @@
           <path
             :d="slpPath[curSlp]"
             fill="rgba(1,125,228,.12)"
+            fill-rule="evenodd"
             stroke="#017de4"
             stroke-width="1.8"
             stroke-linejoin="round"
@@ -123,56 +141,56 @@
               pointer-events="none"
             />
 
-            <!-- 水位：圆 -->
+            <!-- 水文站：圆 -->
             <circle
-              v-if="d.st.main === '水位'"
+              v-if="catOf(d.st) === '水文'"
               :r="d.r * uK"
-              :fill="d.st.status === '在线' ? '#017de4' : '#909399'"
+              :fill="d.st.status === '在线' ? CAT_COLORS['水文'] : '#909399'"
               stroke="#fff"
               :stroke-width="1.4 * uK"
             />
-            <!-- 雨量：方 -->
+            <!-- 水位站：方 -->
             <rect
-              v-else-if="d.st.main === '雨量'"
+              v-else-if="catOf(d.st) === '水位'"
               :x="-d.r * uK"
               :y="-d.r * uK"
               :width="(d.r * 2) * uK"
               :height="(d.r * 2) * uK"
-              :fill="d.st.status === '在线' ? '#16b8b0' : '#909399'"
+              :fill="d.st.status === '在线' ? CAT_COLORS['水位'] : '#909399'"
               stroke="#fff"
               :stroke-width="1.4 * uK"
             />
-            <!-- 流速：三角 -->
+            <!-- 降水站：三角 -->
             <polygon
-              v-else-if="d.st.main === '流速'"
+              v-else-if="catOf(d.st) === '降水'"
               :points="tri(d.r)"
-              :fill="d.st.status === '在线' ? '#26a869' : '#909399'"
+              :fill="d.st.status === '在线' ? CAT_COLORS['降水'] : '#909399'"
               stroke="#fff"
               :stroke-width="1.4 * uK"
             />
-            <!-- 潮位：菱形 -->
+            <!-- 水质站：菱形 -->
             <polygon
-              v-else-if="d.st.main === '潮位'"
+              v-else-if="catOf(d.st) === '水质'"
               :points="diamond(d.r)"
-              :fill="d.st.status === '在线' ? '#7b8cff' : '#909399'"
+              :fill="d.st.status === '在线' ? CAT_COLORS['水质'] : '#909399'"
               stroke="#fff"
               :stroke-width="1.4 * uK"
             />
-            <!-- 水质：五边形 -->
+            <!-- 地下水站：倒三角 -->
             <polygon
-              v-else-if="d.st.main === '水质'"
-              :points="penta(d.r)"
-              :fill="d.st.status === '在线' ? '#2b4c8c' : '#909399'"
-              stroke="#fff"
-              :stroke-width="1.4 * uK"
-            />
-            <!-- 地下水：倒三角 -->
-            <polygon
-              v-else
+              v-else-if="catOf(d.st) === '地下水'"
               :points="triDown(d.r)"
-              :fill="d.st.status === '在线' ? '#4b6584' : '#909399'"
+              :fill="d.st.status === '在线' ? CAT_COLORS['地下水'] : '#909399'"
               stroke="#fff"
               :stroke-width="1.4 * uK"
+            />
+            <!-- 其他站：空心小圆（避免和离线灰点混淆） -->
+            <circle
+              v-else
+              :r="d.r * 0.82 * uK"
+              fill="#fff"
+              :stroke="d.st.status === '在线' ? CAT_COLORS['其他'] : '#909399'"
+              :stroke-width="1.6 * uK"
             />
 
             <circle
@@ -210,20 +228,18 @@
         <button class="btn-ghost" type="button" :class="{ on: evoMode }" @click="toggleEvo">
           {{ evoMode ? '退出沿革' : '站点沿革' }}
         </button>
-        <button class="btn-exp" type="button" @click="openExport">导出专题图</button>
+        <!-- <button class="btn-exp" type="button" @click="openExport">导出专题图</button> -->
       </div>
 
       <!-- 图例（沿革模式下隐藏，让位给站网密度图） -->
       <div v-if="!evoMode" class="gis-legend" @click.stop>
         <div class="gl-hd">图例</div>
-        <div class="gl-grp">点符号（按监测项目）</div>
-        <div class="gl-row"><i class="s-cir"></i>水位</div>
-        <div class="gl-row"><i class="s-rec"></i>雨量</div>
-        <div class="gl-row"><i class="s-tri"></i>流速</div>
-        <div class="gl-row"><i class="s-dia"></i>潮位</div>
-        <div class="gl-row"><i class="s-pen"></i>水质</div>
-        <div class="gl-row"><i class="s-tri2"></i>地下水</div>
-        <div class="gl-foot">低缩放按所选维度聚合</div>
+        <div class="gl-row"><i class="s-cir"></i>水文站</div>
+        <div class="gl-row"><i class="s-rec"></i>水位站</div>
+        <div class="gl-row"><i class="s-tri"></i>降水站</div>
+        <div class="gl-row"><i class="s-dia"></i>水质站</div>
+        <div class="gl-row"><i class="s-tri2"></i>地下水站</div>
+        <div class="gl-row"><i class="s-oth"></i>其他站</div>
       </div>
 
       <div class="map-north" title="正北"><i></i><span>N</span></div>
@@ -253,15 +269,8 @@
       <div v-if="pop.open && popSt" class="pop-mask" @click.self="closePop">
         <div class="pop">
           <div class="pop-hd">
-            <div class="pop-title">
-              <b>{{ popSt.nm }}</b>
-              <span>{{ popSt.code }} · {{ popSt.riv || '—' }}</span>
-            </div>
-            <div class="pop-tags">
-              <span class="cls" :class="clsKey(popSt.cls)">{{ popSt.cls }}</span>
-              <span class="dot" :class="stKey(popSt.status)">{{ popSt.status }}</span>
-              <button class="pop-x" type="button" title="关闭" @click="closePop">×</button>
-            </div>
+            <div class="pop-title"><b>{{ popSt.nm }}</b></div>
+            <button class="pop-x" type="button" title="关闭" @click="closePop">×</button>
           </div>
 
           <div class="pop-tabs">
@@ -449,11 +458,11 @@
             <span class="opt all" :class="{ on: !filters[f.k] }" @click="filters[f.k] = ''">全部</span>
             <span
               v-for="o in f.opts"
-              :key="o"
+              :key="o.k"
               class="opt"
-              :class="{ on: filters[f.k] === o }"
-              @click="filters[f.k] = o"
-            >{{ o }}</span>
+              :class="{ on: filters[f.k] === o.k }"
+              @click="filters[f.k] = o.k"
+            >{{ o.n }}</span>
           </div>
         </div>
       </div>
@@ -571,11 +580,10 @@
 import { ref, reactive, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
-  STATIONS, ALL_STATIONS, ALL_CLASSES, ALL_ELEMENTS, STATION_CATS, ALL_SLPS, DISTRICTS,
+  STATIONS, ALL_STATIONS, ALL_CLASSES, ALL_ELEMENTS, ALL_SLPS, DISTRICTS,
   DISTRICT_AREA, stationsAtYear, EVOLUTION_EVENTS,
   upDown, extremes, feat5y, deviceList, inspectHistory, last24h
 } from '@/data/stationNetwork'
-import { DIST } from '@/data/districts'
 import {
   MW, MH, XS, YS, X0, Y0, proj, tileUrl, fallbackUrl, nextTileBase,
   WORLD, WORLD_HALF, cjLon, cjLat, cjX, cjY
@@ -614,7 +622,8 @@ function fitView() {
   let h = w / ar
   if (h < MH * 0.94) { h = MH * 0.94; w = h * ar }
   view.w = w; view.h = h
-  view.x = (MW - w) / 2; view.y = (MH - h) / 2
+  view.x = (MW - w) / 5; 
+  view.y = (MH - h) / 2
 }
 function setAspect() {
   const ar = viewAR()
@@ -787,24 +796,65 @@ const tiles = computed(() => {
   return out
 })
 
-/* ================= 水利片区 / 行政区 ================= */
-const SLP = ref([])
+/* ================= 水利片区 / 行政区（城建坐标 2000 版 GeoJSON） ================= */
+const SLP2000 = ref([])  // slp2000.json features（MultiPolygon，城建坐标）
+const XZQ2000 = ref([])  // xzq2000.json features（Polygon，城建坐标）
 const showSlp = ref(true)
+
+/** 城建坐标(米) → SVG 视口坐标 */
+function toSvg(x, y) {
+  return [((x - X0) / XS) * MW, ((Y0 - y) / YS) * MH]
+}
+
+/**
+ * 从 GeoJSON geometry 中取出所有环（点数组）
+ * 兼容三种结构：
+ *   标准 Polygon      [[[x,y],...]]
+ *   标准 MultiPolygon [[[[x,y],...]]]
+ *   slp2000 的扁平写法 [[x,y],...]（标了 MultiPolygon，实际是单环点列表）
+ */
+function ringsOf(geometry) {
+  const rings = []
+  const walk = (node) => {
+    if (!Array.isArray(node) || !node.length) return
+    if (typeof node[0] === 'number') return                    // 单个数字，忽略
+    if (typeof node[0][0] === 'number') { rings.push(node); return } // 点数组 = 一个环
+    node.forEach(walk)
+  }
+  if (geometry && geometry.coordinates) walk(geometry.coordinates)
+  return rings
+}
+
+/** GeoJSON geometry → SVG path */
+function geoPath(geometry) {
+  let d = ''
+  for (const ring of ringsOf(geometry)) {
+    if (ring.length < 3) continue
+    ring.forEach((pt, i) => {
+      const [sx, sy] = toSvg(pt[0], pt[1])
+      d += (i ? 'L' : 'M') + sx.toFixed(1) + ',' + sy.toFixed(1)
+    })
+    d += 'Z'
+  }
+  return d
+}
+
 const slpPath = computed(() => {
   const m = {}
-  for (const p of SLP.value) m[p.n] = pathOf(p.r)
+  for (const f of SLP2000.value) {
+    const name = f.properties && (f.properties.NAME || f.properties.name)
+    if (name) m[name] = geoPath(f.geometry)
+  }
   return m
 })
-const distPath = {}
-for (const d of Object.keys(DIST)) distPath[d] = pathOf(DIST[d])
-function pathOf(ring) {
-  let d = ''
-  ring.forEach((p, i) => {
-    const xy = proj(p[0], p[1])
-    d += (i ? 'L' : 'M') + xy[0].toFixed(2) + ',' + xy[1].toFixed(2)
-  })
-  return d + 'Z'
-}
+const distPath = computed(() => {
+  const m = {}
+  for (const f of XZQ2000.value) {
+    const name = f.properties && (f.properties.name || f.properties.NAME)
+    if (name) m[name] = geoPath(f.geometry)
+  }
+  return m
+})
 
 /* ================= 筛选（右侧明细表内） ================= */
 /* 站点沿革：拖动年份查看当年站网布局 */
@@ -904,11 +954,31 @@ function jumpTo(e) {
   evo.open = false
 }
 
+/* 站别：水文/水位/降水/水质/地下水/其他（展示带“站”字） */
+const CAT_OPTIONS = [
+  { k: '水文', n: '水文站' },
+  { k: '水位', n: '水位站' },
+  { k: '降水', n: '降水站' },
+  { k: '水质', n: '水质站' },
+  { k: '地下水', n: '地下水站' },
+  { k: '其他', n: '其他站' }
+]
+const CAT_KEYS = ['水文', '水位', '降水', '水质', '地下水']
+const CAT_COLORS = {
+  水文: '#017de4',
+  水位: '#16b8b0',
+  降水: '#26a869',
+  水质: '#7b8cff',
+  地下水: '#4b6584',
+  其他: '#5a6b7d'
+}
+const catOf = (s) => (CAT_KEYS.includes(s.cat) ? s.cat : '其他')
+
 const filters = reactive({ cls: '', cat: '', elem: '', dist: '', slp: '' })
 const BASE_FILTERS = [
-  { k: 'cls', n: '站点类型', opts: ALL_CLASSES },
-  { k: 'cat', n: '站别', opts: STATION_CATS },
-  { k: 'elem', n: '监测项目', opts: ALL_ELEMENTS }
+  { k: 'cls', n: '站点类型', opts: ALL_CLASSES.map((v) => ({ k: v, n: v })) },
+  { k: 'cat', n: '站别', opts: CAT_OPTIONS },
+  { k: 'elem', n: '监测项目', opts: ALL_ELEMENTS.map((v) => ({ k: v, n: v })) }
 ]
 function resetFilters() {
   filters.cls = ''
@@ -927,7 +997,7 @@ function exportList() {
 
 const filtered = computed(() => visibleStations.value.filter((s) => {
   if (filters.cls && s.cls !== filters.cls) return false
-  if (filters.cat && s.cat !== filters.cat) return false
+  if (filters.cat && catOf(s) !== filters.cat) return false
   if (filters.elem && !s.elems.includes(filters.elem)) return false
   if (filters.dist && s.dist !== filters.dist) return false
   if (filters.slp && s.slp !== filters.slp) return false
@@ -958,17 +1028,45 @@ const curAdm = computed(() => (dim.value === 'dist' ? filters.dist : ''))
 const curSlp = computed(() => (dim.value === 'slp' ? filters.slp : ''))
 const groupOf = (s) => (dim.value === 'slp' ? s.slp : s.dist)
 
+/* 行政分区 / 水利片区的几何中心（气泡定位用，取 2000 版 GeoJSON 的城建坐标） */
+const distCenter = computed(() => {
+  const m = new Map()
+  for (const f of XZQ2000.value) {
+    const name = f.properties && (f.properties.name || f.properties.NAME)
+    const c = f.properties && (f.properties.centroid || f.properties.center)
+    if (name && c) m.set(name, { x: toSvg(c[0], c[1])[0], y: toSvg(c[0], c[1])[1] })
+  }
+  return m
+})
+const slpCenter = computed(() => {
+  const m = new Map()
+  for (const f of SLP2000.value) {
+    const name = f.properties && (f.properties.NAME || f.properties.name)
+    if (!name) continue
+    let sx = 0, sy = 0, n = 0
+    for (const ring of ringsOf(f.geometry)) {
+      for (const pt of ring) { sx += pt[0]; sy += pt[1]; n++ }
+    }
+    if (n) {
+      const [x, y] = toSvg(sx / n, sy / n)
+      m.set(name, { x, y })
+    }
+  }
+  return m
+})
+
 const clusters = computed(() => {
   if (zoomed.value || evoMode.value) return []
   const g = new Map()
   for (const s of filtered.value) {
-    const xy = XY.get(s.code)
     const key = groupOf(s)
-    if (!g.has(key)) g.set(key, { name: key, n: 0, sx: 0, sy: 0 })
-    const o = g.get(key)
-    o.n++; o.sx += xy[0]; o.sy += xy[1]
+    if (!g.has(key)) g.set(key, { name: key, n: 0 })
+    g.get(key).n++
   }
-  const arr = [...g.values()].map((o) => ({ name: o.name, n: o.n, x: o.sx / o.n, y: o.sy / o.n }))
+  const arr = [...g.values()].map((o) => {
+    const c = dim.value === 'slp' ? slpCenter.value.get(o.name) : distCenter.value.get(o.name)
+    return { name: o.name, n: o.n, x: c ? c.x : 0, y: c ? c.y : 0 }
+  })
   const maxN = Math.max(1, ...arr.map((a) => a.n))
   const k = uK.value
   return arr.map((a) => ({ ...a, r: (16 + Math.sqrt(a.n / maxN) * 20) * k, nSize: 11 * k }))
@@ -1064,7 +1162,7 @@ const PANEL_TABS = [
   { k: 'feat', n: '特征值' },
   { k: 'dev', n: '设备与巡检' }
 ]
-const panelOpen = ref(false)
+const panelOpen = ref(true)
 const pop = reactive({ open: false, tab: 'base' })
 const popCode = ref('')
 const popSt = computed(() => ALL_STATIONS.find((s) => s.code === popCode.value) || null)
@@ -1179,35 +1277,33 @@ function buildSvg() {
   const FONT = 'Microsoft YaHei, Source Han Sans SC, sans-serif'
 
   let g = ''
-  if (ex.showSlp && SLP.value.length) {
-    for (const p of SLP.value) {
+  if (ex.showSlp && SLP2000.value.length) {
+    for (const f of SLP2000.value) {
       let d = ''
-      p.r.forEach((pt, i) => {
-        const xy = proj(pt[0], pt[1])
-        d += (i ? 'L' : 'M') + X(xy[0]).toFixed(1) + ',' + Y(xy[1]).toFixed(1)
-      })
-      g += `<path d="${d}Z" fill="rgba(1,125,228,.035)" stroke="rgba(1,125,228,.35)" stroke-width="0.8"/>`
+      for (const ring of ringsOf(f.geometry)) {
+        if (ring.length < 3) continue
+        ring.forEach((pt, i) => {
+          const [sx, sy] = toSvg(pt[0], pt[1])
+          d += (i ? 'L' : 'M') + X(sx).toFixed(1) + ',' + Y(sy).toFixed(1)
+        })
+        d += 'Z'
+      }
+      if (d) g += `<path d="${d}" fill="rgba(1,125,228,.035)" fill-rule="evenodd" stroke="rgba(1,125,228,.35)" stroke-width="0.8"/>`
     }
   }
 
-  const COL = { 水位: '#017de4', 雨量: '#16b8b0', 流速: '#26a869', 潮位: '#7b8cff', 水质: '#2b4c8c', 地下水: '#4b6584' }
   for (const st of list) {
     const [x, y] = XY.get(st.code)
     const cx = X(x)
     const cy = Y(y)
-    const c = st.status === '在线' ? (COL[st.main] || '#017de4') : '#909399'
+    const cat = catOf(st)
+    const c = st.status === '在线' ? CAT_COLORS[cat] : '#909399'
     const r = st.cls === '基本站' ? 3.6 : 2.6
-    if (st.main === '雨量') g += `<rect x="${(cx - r).toFixed(1)}" y="${(cy - r).toFixed(1)}" width="${(r * 2).toFixed(1)}" height="${(r * 2).toFixed(1)}" fill="${c}"/>`
-    else if (st.main === '流速') g += `<polygon points="${cx.toFixed(1)},${(cy - r * 1.2).toFixed(1)} ${(cx + r).toFixed(1)},${(cy + r * .8).toFixed(1)} ${(cx - r).toFixed(1)},${(cy + r * .8).toFixed(1)}" fill="${c}"/>`
-    else if (st.main === '潮位') g += `<polygon points="${cx.toFixed(1)},${(cy - r * 1.2).toFixed(1)} ${(cx + r * 1.2).toFixed(1)},${cy.toFixed(1)} ${cx.toFixed(1)},${(cy + r * 1.2).toFixed(1)} ${(cx - r * 1.2).toFixed(1)},${cy.toFixed(1)}" fill="${c}"/>`
-    else if (st.main === '水质') {
-      const pts = []
-      for (let i = 0; i < 5; i++) {
-        const ang = -Math.PI / 2 + (i * 2 * Math.PI) / 5
-        pts.push(`${(cx + Math.cos(ang) * r * 1.2).toFixed(1)},${(cy + Math.sin(ang) * r * 1.2).toFixed(1)}`)
-      }
-      g += `<polygon points="${pts.join(' ')}" fill="${c}"/>`
-    } else if (st.main === '地下水') g += `<polygon points="${cx.toFixed(1)},${(cy + r * 1.2).toFixed(1)} ${(cx + r).toFixed(1)},${(cy - r * .8).toFixed(1)} ${(cx - r).toFixed(1)},${(cy - r * .8).toFixed(1)}" fill="${c}"/>`
+    if (cat === '水位') g += `<rect x="${(cx - r).toFixed(1)}" y="${(cy - r).toFixed(1)}" width="${(r * 2).toFixed(1)}" height="${(r * 2).toFixed(1)}" fill="${c}"/>`
+    else if (cat === '降水') g += `<polygon points="${cx.toFixed(1)},${(cy - r * 1.2).toFixed(1)} ${(cx + r).toFixed(1)},${(cy + r * .8).toFixed(1)} ${(cx - r).toFixed(1)},${(cy + r * .8).toFixed(1)}" fill="${c}"/>`
+    else if (cat === '水质') g += `<polygon points="${cx.toFixed(1)},${(cy - r * 1.2).toFixed(1)} ${(cx + r * 1.2).toFixed(1)},${cy.toFixed(1)} ${cx.toFixed(1)},${(cy + r * 1.2).toFixed(1)} ${(cx - r * 1.2).toFixed(1)},${cy.toFixed(1)}" fill="${c}"/>`
+    else if (cat === '地下水') g += `<polygon points="${cx.toFixed(1)},${(cy + r * 1.2).toFixed(1)} ${(cx + r).toFixed(1)},${(cy - r * .8).toFixed(1)} ${(cx - r).toFixed(1)},${(cy - r * .8).toFixed(1)}" fill="${c}"/>`
+    else if (cat === '其他') g += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(r * 0.82).toFixed(1)}" fill="#fff" stroke="${c}" stroke-width="1.2"/>`
     else g += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r}" fill="${c}"/>`
     if (ex.showName && st.cls === '基本站') {
       g += `<text x="${(cx + 5).toFixed(1)}" y="${(cy + 2.6).toFixed(1)}" font-size="7.4" fill="#17324a" font-family="${FONT}">${xml(st.nm)}</text>`
@@ -1217,12 +1313,12 @@ function buildSvg() {
   let lg = ''
   if (ex.showLegend) {
     const items = [
-      ['水位', 'circle', '#017de4'],
-      ['雨量', 'rect', '#16b8b0'],
-      ['流速', 'tri', '#26a869'],
-      ['潮位', 'dia', '#7b8cff'],
-      ['水质', 'pen', '#2b4c8c'],
-      ['地下水', 'tri2', '#4b6584']
+      ['水文站', 'circle', CAT_COLORS['水文']],
+      ['水位站', 'rect', CAT_COLORS['水位']],
+      ['降水站', 'tri', CAT_COLORS['降水']],
+      ['水质站', 'dia', CAT_COLORS['水质']],
+      ['地下水站', 'tri2', CAT_COLORS['地下水']],
+      ['其他站', 'circle-s', CAT_COLORS['其他']]
     ]
     const lx = EX_PAD + 12
     const ly = EX_H - EX_FOOT - 12 - 24 - items.length * 17
@@ -1231,6 +1327,7 @@ function buildSvg() {
     items.forEach(([n, k, c], i) => {
       const yy = ly + 32 + i * 17
       if (k === 'circle') lg += `<circle cx="${lx + 14}" cy="${yy - 3}" r="3.2" fill="${c}"/>`
+      else if (k === 'circle-s') lg += `<circle cx="${lx + 14}" cy="${yy - 3}" r="2.8" fill="#fff" stroke="${c}" stroke-width="1.2"/>`
       else if (k === 'rect') lg += `<rect x="${lx + 10.8}" y="${yy - 6.2}" width="6.4" height="6.4" fill="${c}"/>`
       else if (k === 'tri') lg += `<polygon points="${lx + 14},${yy - 7} ${lx + 17.6},${yy} ${lx + 10.4},${yy}" fill="${c}"/>`
       else if (k === 'tri2') lg += `<polygon points="${lx + 14},${yy} ${lx + 17.6},${yy - 7} ${lx + 10.4},${yy - 7}" fill="${c}"/>`
@@ -1302,10 +1399,15 @@ onMounted(() => {
   window.addEventListener('mousemove', onMove)
   window.addEventListener('mouseup', onUp)
   window.addEventListener('keydown', onKey)
-  fetch(import.meta.env.BASE_URL + 'data/slp.json')
+  const base = import.meta.env.BASE_URL
+  fetch(base + 'data/slp2000.json')
     .then((r) => r.json())
-    .then((d) => { SLP.value = d })
+    .then((d) => { SLP2000.value = d.features || [] })
     .catch(() => { showSlp.value = false })
+  fetch(base + 'data/xzq2000.json')
+    .then((r) => r.json())
+    .then((d) => { XZQ2000.value = d.features || [] })
+    .catch(() => {})
 })
 onBeforeUnmount(() => {
   if (ro) ro.disconnect()
@@ -1383,6 +1485,7 @@ onBeforeUnmount(() => {
 .gis-legend .s-tri2 { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 9px solid #4b6584; }
 .gis-legend .s-dia { background: #7b8cff; transform: rotate(45deg) scale(.82); }
 .gis-legend .s-pen { background: #2b4c8c; clip-path: polygon(50% 0, 100% 38%, 82% 100%, 18% 100%, 0 38%); }
+.gis-legend .s-oth { border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 1.5px #5a6b7d; transform: scale(.85); }
 .gis-legend .gl-foot { margin-top: 5px; font-size: 10.5px; color: #93a4b5; }
 
 .map-north, .map-scale { z-index: 7; }
@@ -1525,31 +1628,33 @@ onBeforeUnmount(() => {
   flex-direction: column;
   overflow: hidden;
 }
-.pop-hd { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 13px 18px 9px; }
-.pop-title b { font-size: 17px; color: #17324a; }
-.pop-title span { margin-left: 8px; font-size: 12px; color: #8296a8; }
-.pop-tags { display: flex; align-items: center; gap: 6px; }
-.pop-tags .cls { font-size: 11px; padding: 1px 6px; border-radius: 2px; }
-.pop-tags .dot { font-size: 11px; padding: 1px 6px; border-radius: 2px; }
-.pop-tags .dot::before { content: '●'; margin-right: 3px; font-size: 8px; vertical-align: 1px; }
-.c-basic { background: #e8f3fd; color: #017de4; }
-.c-special { background: #eaf6f5; color: #119a8f; }
-.c-manage { background: #eef1ff; color: #5a6bd8; }
-.c-share { background: #f2f4f7; color: #6b7c8f; }
-.dot.ok { color: #26a869; background: #eef8f2; }
-.dot.off { color: #909399; background: #f4f5f7; }
-.dot.maint { color: #b8860b; background: #fdf8e8; }
+/* 弹窗标题头：与「生态流量(水位)管理 · 监测总览」的断面弹窗一致（蓝色渐变 + 白字） */
+.pop-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  background: linear-gradient(135deg, #1c86e8, #005db8);
+  color: #fff;
+  flex: none;
+}
+.pop-title b { font-size: 17px; font-weight: 700; color: #fff; }
 .pop-x {
-  border: none;
-  background: none;
-  font-size: 20px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  flex: none;
+  border: 1px solid rgba(255, 255, 255, .5);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .12);
+  color: #fff;
+  font-size: 18px;
   line-height: 1;
-  color: #8a9aab;
   cursor: pointer;
-  padding: 0 2px;
   margin-left: 4px;
 }
-.pop-x:hover { color: #017de4; }
+.pop-x:hover { background: rgba(255, 255, 255, .28); }
 
 .pop-tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 0 18px; border-bottom: 1px solid #eef2f6; flex: none; }
 .pop-tabs span {

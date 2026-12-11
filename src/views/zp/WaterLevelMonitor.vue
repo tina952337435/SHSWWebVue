@@ -123,19 +123,34 @@
         </g>
       </svg>
 
-      <!-- 页面标题 -->
-      <div class="wl-title">
-        <div class="wt-main">河湖生态流量（水位）实时监测</div>
-        <div class="wt-sub">上海市重点河道 9 · 国家重点河湖 3 · 监测时间 {{ WL_TIME }}</div>
+      <!-- 顶部统计（翻牌样式） -->
+      <div class="map-stats">
+        <div class="ms-card">
+          <div class="ms-k">控制断面</div>
+          <div class="ms-flap"><span :key="`c-${allStations.length}`" class="ms-v">{{ allStations.length }}<i>个</i></span></div>
+        </div>
+        <div class="ms-card">
+          <div class="ms-k">达标</div>
+          <div class="ms-flap"><span :key="`m-${meetCount}`" class="ms-v" style="color:#26a869">{{ meetCount }}<i>个</i></span></div>
+        </div>
+        <div class="ms-card">
+          <div class="ms-k">低于目标</div>
+          <div class="ms-flap"><span :key="`w-${warnCount}`" class="ms-v" style="color:#e5484d">{{ warnCount }}<i>个</i></span></div>
+        </div>
+        <div class="ms-card">
+          <div class="ms-k">年度平均保障率</div>
+          <div class="ms-flap"><span :key="`r-${annualRate}`" class="ms-v" style="color:#017de4">{{ annualRate }}<i>%</i></span></div>
+        </div>
       </div>
 
       <!-- 图例 -->
       <div class="map-legend" :class="{ open: legendOpen }" @click.stop="legendOpen = !legendOpen">
         <div class="tl">图例 <span class="ar">{{ legendOpen ? '▾' : '▸' }}</span></div>
         <div v-show="legendOpen" class="lg-body">
-          <div class="row"><i class="ok"></i> 达标断面</div>
+          <div class="row"><i class="eco"></i> 跨省河湖</div>
+          <div class="row"><i class="alloc"></i> 跨省江湖</div>
+          <div class="row"><i class="sh"></i> 上海市重点河道</div>
           <div class="row"><i class="warn"></i> 低于目标</div>
-          <div class="row"><i class="aux"></i> 国家重点河湖</div>
         </div>
       </div>
 
@@ -201,7 +216,7 @@
             </div>
 
             <div class="an-chart">
-              <BarChart v-if="annualOption" :option="annualOption" :height="260" />
+              <BarChart v-if="annualOption" :option="annualOption" :height="0" />
             </div>
           </div>
 
@@ -262,28 +277,103 @@
 
     <!-- ============ 右侧明细表 ============ -->
     <div class="rt-side" v-show="sideOpen">
-      <div class="stat-row">
-        <div class="stat"><div class="k">控制断面</div><div class="v">{{ WL_SECTIONS.length + WL_AUX.length }}<small>个</small></div></div>
-        <div class="stat"><div class="k">达标</div><div class="v" style="color:#26a869">{{ meetCount }}<small>个</small></div></div>
-        <div class="stat"><div class="k">低于目标</div><div class="v" style="color:#e5484d">{{ warnCount }}<small>个</small></div></div>
-        <div class="stat"><div class="k">年度平均保障率</div><div class="v" style="color:#017de4">{{ annualRate }}<small>%</small></div></div>
+      <!-- 综合情况（与明细表同版面，可收起） -->
+      <div class="card sum-card" style="flex: none">
+        <div class="hd hd-toggle" @click="summaryOpen = !summaryOpen">
+          综合情况
+          <span class="hd-time" title="监测时间"><span class="hd-time-in">{{ WL_TIME }}</span></span>
+          <span class="hd-ar" :class="{ open: summaryOpen }"></span>
+        </div>
+        <div v-show="summaryOpen" class="bd sum-bd">
+          <p class="sum-lead">{{ summary.lead }}</p>
+          <ul class="sum-list">
+            <li v-for="s in summary.items" :key="s.k">
+              <span class="sum-k">{{ s.k }}：</span><span class="sum-v">{{ s.v }}</span>
+            </li>
+          </ul>
+        </div>
       </div>
 
-      <div class="card" style="flex: none">
-        <div class="hd">国家重点河湖<span class="tag">监测时间 {{ WL_TIME }}</span></div>
-        <div class="bd" style="padding: 0">
-          <table class="dt">
+      <!-- 明细表 -->
+      <!-- 1. 跨省河湖生态流量(水位)管控断面 -->
+      <div class="card eco-card" style="flex: none">
+        <div class="hd hd-toggle" @click="cardOpen.eco = !cardOpen.eco">
+          {{ WL_CAT.eco }}
+          <span class="hd-ar" :class="{ open: cardOpen.eco }"></span>
+        </div>
+        <div v-show="cardOpen.eco" class="bd eco-bd">
+          <table class="dt eco-tbl">
             <thead>
-              <tr><th>站点</th><th>指标</th><th class="num">当前值</th><th class="num">目标值</th><th>状态</th></tr>
+              <tr>
+                <th style="width: 5%">序号</th>
+                <th style="width: 15%">水资源<br />一级区</th>
+                <th style="width: 17%">河湖</th>
+                <th style="width: 20%">主要控制断面</th>
+                <th style="width: 9%">指标</th>
+                <th class="num" style="width: 12%">当前值</th>
+                <th class="num" style="width: 12%">目标值</th>
+                <th style="width: 10%">状态</th>
+              </tr>
             </thead>
             <tbody>
-              <tr v-for="(a, i) in auxRows()" :key="`${a.name}-${a.metric}-${i}`">
-                <td v-if="a.showName" :rowspan="a.rowSpan" style="text-align:left">
-                  <b>{{ a.name }}</b>
+              <tr
+                v-for="(r, i) in ecoList" :key="`${r.key}-${i}`"
+                :class="{ sel: FS.sel === r.key }"
+                @click="openAnnual(r.key)"
+              >
+                <td v-if="r.span" :rowspan="r.span" class="muted">{{ r.seq }}</td>
+                <td v-if="r.span" :rowspan="r.span" class="zone">
+                  <span>{{ r.zone }}</span><span>{{ r.zoneSub }}</span>
                 </td>
-                <td class="muted">{{ a.metric }}</td>
-                <td class="num">{{ fmt(a.cur, a.unit === 'm' ? 2 : 0) }} {{ a.unit }}</td>
-                <td class="num">{{ fmt(a.tgt, a.unit === 'm' ? 2 : 0) }} {{ a.unit }}</td>
+                <td v-if="r.span" :rowspan="r.span" class="river" :title="r.river">{{ r.river }}</td>
+                <td v-if="r.secSpan" :rowspan="r.secSpan" class="sec-text" :title="r.text">{{ r.text }}</td>
+                <td class="ind">{{ r.indicator }}</td>
+                <td class="num">
+                  {{ r.metric ? `${fmt(r.metric.cur, r.metric.kind === 'z' ? 2 : 0)} ${r.metric.unit}` : '—' }}
+                </td>
+                <td class="num">
+                  {{ r.metric ? `${fmt(r.metric.tgt, r.metric.kind === 'z' ? 2 : 0)} ${r.metric.unit}` : '—' }}
+                </td>
+                <td><span :class="['tag', r.below ? 'warn' : 'ok']">{{ r.below ? '不达标' : '达标' }}</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 2. 跨省江湖水量分配控制 -->
+      <div class="card" style="flex: none">
+        <div class="hd hd-toggle" @click="cardOpen.alloc = !cardOpen.alloc">
+          {{ WL_CAT.alloc }}
+          <span class="hd-ar" :class="{ open: cardOpen.alloc }"></span>
+        </div>
+        <div v-show="cardOpen.alloc" class="bd eco-bd" style="padding: 0">
+          <table class="dt eco-tbl alloc-tbl">
+            <thead>
+              <tr>
+                <th style="width: 5%">序号</th>
+                <th style="width: 15%">所属流域</th>
+                <th style="width: 13%">河流名称</th>
+                <th style="width: 21%">主要控制断面</th>
+                <th style="width: 11%">指标</th>
+                <th class="num" style="width: 12%">当前值</th>
+                <th class="num" style="width: 13%">目标值</th>
+                <th style="width: 10%">状态</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(a, i) in allocList" :key="`${a.key}-${i}`" :class="{ sel: FS.sel === a.key }" @click="openAnnual(a.key)">
+                <td v-if="a.span" :rowspan="a.span" class="muted">{{ a.seq }}</td>
+                <td v-if="a.span" :rowspan="a.span" class="river" :title="a.basin">{{ a.basin }}</td>
+                <td v-if="a.span" :rowspan="a.span" class="river" :title="a.river">{{ a.river }}</td>
+                <td class="sec-text" :title="a.text">{{ a.text }}</td>
+                <td class="ind">{{ a.indicator }}</td>
+                <td class="num">
+                  {{ a.metric ? `${fmt(a.metric.cur, a.metric.kind === 'z' ? 2 : 0)} ${a.metric.unit}` : '—' }}
+                </td>
+                <td class="num">
+                  {{ a.metric ? `${fmt(a.metric.tgt, a.metric.kind === 'z' ? 2 : 0)} ${a.metric.unit}` : '—' }}
+                </td>
                 <td><span :class="['tag', a.below ? 'warn' : 'ok']">{{ a.below ? '不达标' : '达标' }}</span></td>
               </tr>
             </tbody>
@@ -291,27 +381,38 @@
         </div>
       </div>
 
-      <div class="card" style="flex: 1">
-        <div class="hd">上海市重点河道<span class="tag">监测时间 {{ WL_TIME }}</span></div>
-        <div class="bd" style="padding: 0">
-          <table class="dt">
+      <!-- 3. 上海市重点河道控制断面 -->
+      <div class="card" :style="{ flex: cardOpen.sh ? 1 : 'none' }">
+        <div class="hd hd-toggle" @click="cardOpen.sh = !cardOpen.sh">
+          {{ WL_CAT.sh }}
+          <span class="hd-ar" :class="{ open: cardOpen.sh }"></span>
+        </div>
+        <div v-show="cardOpen.sh" class="bd eco-bd" style="padding: 0">
+          <table class="dt eco-tbl sh-tbl">
             <thead>
               <tr>
-                <th style="width: 44px">序号</th>
-                <th>断面名称</th>
-                <th>所属区</th>
-                <th class="num">水位(m)</th>
-                <th class="num">目标(m)</th>
-                <th>状态</th>
+                <th style="width: 6%">序号</th>
+                <th style="width: 12%">行政区</th>
+                <th style="width: 14%">河道名称</th>
+                <th style="width: 23%">控制断面</th>
+                <th class="num" style="width: 15%">当前值</th>
+                <th class="num" style="width: 15%">目标值</th>
+                <th style="width: 15%">状态</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="r in sectionRows()" :key="r.name" :class="{ sel: FS.sel === r.name }" @click="openAnnual(r.name)">
+              <tr v-for="r in shList" :key="r.name" :class="{ sel: FS.sel === r.name }" @click="openAnnual(r.name)">
                 <td class="muted">{{ r.idx }}</td>
-                <td><b>{{ r.name }}</b></td>
                 <td>{{ r.district }}</td>
-                <td class="num" :class="{ neg: r.below }">{{ fmt(r.z, 2) }}</td>
-                <td class="num">{{ fmt(r.target, 2) }}</td>
+                <td class="river" :title="r.river">{{ r.river }}</td>
+                <td class="sh-name">
+                  <b>{{ r.name }}</b>
+                  <span v-if="r.dual" class="dual-tag">双控</span>
+                </td>
+                <td class="num" :class="{ 'below-val': r.below }">
+                  {{ r.metric ? `${fmt(r.metric.cur, 2)} ${r.metric.unit}` : '—' }}
+                </td>
+                <td class="num">{{ r.metric ? `${fmt(r.metric.tgt, 2)} ${r.metric.unit}` : '—' }}</td>
                 <td>
                   <span v-if="r.below" class="tag warn">低于目标</span>
                   <span v-else class="tag ok">达标</span>
@@ -327,7 +428,11 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
-import { WL_SECTIONS, WL_AUX, WL_ALL, WL_TIME, isBelow, stationMetric, sectionRows, auxRows } from '@/data/waterLevel'
+import {
+  WL_TIME, isBelow, stationMetric,
+  WL_ECO_GROUPS, WL_ALLOC_GROUPS, WL_SH_LIST, stationByName, WL_CAT,
+  ecoRows, allocRows, shRows
+} from '@/data/waterLevel'
 import BarChart from '@/components/BarChart.vue'
 import { ECO_SECTIONS } from '@/data/ecoFlow'
 import { levelOf, flowOf, listDays, latestOverview } from '@/data/ecoWarn'
@@ -382,6 +487,10 @@ const mapRef = ref(null)
 const mapWrap = ref(null)
 const sideOpen = ref(true)
 const legendOpen = ref(true)
+/** 综合情况折叠状态 */
+const summaryOpen = ref(true)
+/** 右侧三张分类卡片的展开/收起 */
+const cardOpen = reactive({ eco: true, alloc: true, sh: true })
 const view = reactive({ x: 0, y: 0, w: MW, h: MH })
 const vb = computed(() => `${view.x.toFixed(1)} ${view.y.toFixed(1)} ${view.w.toFixed(1)} ${view.h.toFixed(1)}`)
 const scaleK = computed(() => Number((view.w / MW).toFixed(4)))
@@ -409,18 +518,31 @@ function measure() {
 }
 function viewAR() { return px.w && px.h ? px.w / px.h : MW / MH }
 let fitted = false
+/* 默认视角（客户确认的初始视野）：未被明细表遮挡的区域 = 市域宽度的 97%，中心略偏西北 */
+const HOME = { visibleW: 0.97, cx: 0.5085, cy: 0.486 }
+/** 地图铺满内容区，右侧明细表悬浮其上；返回未被遮挡的地图宽度（px） */
+function visibleMapWidth() {
+  if (!sideOpen.value || !mapWrap.value) return px.w
+  const panel = mapWrap.value.parentElement?.querySelector('.rt-side')
+  if (panel) {
+    const wr = mapWrap.value.getBoundingClientRect()
+    const pr = panel.getBoundingClientRect()
+    const v = pr.left - wr.left - 2
+    if (v > 200) return v
+  }
+  return Math.max(320, px.w - 622)
+}
 function fitView() {
   const ar = viewAR()
-  // 0.45 = 视野宽度为市域 45%，相当于默认放大一级（比原 0.9 再放大 2 倍）
-  const pad = 0.7
-  let w = MW * pad
-  let h = w / ar
-  if (h < MH * pad) { h = MH * pad; w = h * ar }
+  const visW = visibleMapWidth()
+  // view.w 覆盖整幅地图（含被明细表遮住的部分），可见区正好呈现市域宽度的 97%
+  const w = MW * HOME.visibleW * (px.w / visW)
+  const h = w / ar
   view.w = w
   view.h = h
-  // 中心点左移（减小 x，视野向西/地图左侧内容右移），让主城区更居中
-  view.x = (MW - w) / 2 * 0.1
-  view.y = (MH - h) / 2
+  view.x = MW * HOME.cx - (visW / px.w) * w / 2
+  view.y = MH * HOME.cy - h / 2
+  clampView()
 }
 function setAspect() {
   const ar = viewAR()
@@ -435,9 +557,12 @@ function fitScale() {
   if (!px.w || !px.h) return 1
   return Math.min(px.w / view.w, px.h / view.h)
 }
+// 允许把地图拖出边界一点，否则默认视角下某个方向会完全拖不动
+const PAN_PAD = 0.5
 function clampAxis(v, size, box) {
-  if (size <= box) return Math.min(Math.max(0, v), box - size)
-  return Math.min(Math.max(box - size, v), 0)
+  const pad = size * PAN_PAD
+  if (size <= box) return Math.min(Math.max(-pad, v), box - size + pad)
+  return Math.min(Math.max(box - size - pad, v), pad)
 }
 function clampView() {
   view.x = clampAxis(view.x, view.w, MW)
@@ -562,12 +687,27 @@ const tiles = computed(() => {
 })
 
 /* ================= 站点渲染 ================= */
-// 地图上 = 9 个上海市重点河道 + 3 个国家重点河湖（大通 / 松浦大桥 / 淀山湖·元荡）
-const mapAux = WL_AUX.filter((a) => a.lon != null && a.lat != null)
+// 地图上 = 跨省河湖（菱形绿）+ 跨省江湖（菱形紫）+ 上海市重点河道（圆形蓝）
+const ecoStations = WL_ECO_GROUPS.flatMap((g) => g.sections.map((sec) => stationByName(sec.key))).filter(Boolean)
+const allocStations = WL_ALLOC_GROUPS.flatMap((g) => g.sections.map((sec) => stationByName(sec.key))).filter(Boolean)
+const shStations = WL_SH_LIST.map((x) => stationByName(x.key)).filter(Boolean)
+// 同一断面可能跨两类（如松浦大桥），地图只画一个点，按「跨省江湖 > 跨省河湖 > 上海河道」优先取色
+const stationSeen = new Set()
 const allStations = [
-  ...WL_SECTIONS.map((s) => ({ ...s, diamond: false })),
-  ...mapAux.map((a) => ({ ...a, diamond: true }))
-]
+  ...allocStations.map((s) => ({ ...s, cat: 'alloc' })),
+  ...ecoStations.map((s) => ({ ...s, cat: 'eco' })),
+  ...shStations.map((s) => ({ ...s, cat: 'sh' }))
+].filter((s) => {
+  if (stationSeen.has(s.name)) return false
+  stationSeen.add(s.name)
+  return true
+})
+const CAT_COLOR = { eco: '#26a869', alloc: '#8A63D2', sh: '#017de4' }
+
+/* 右侧三张分类表 */
+const ecoList = ecoRows()
+const allocList = allocRows()
+const shList = shRows()
 
 const FS = reactive({ sel: null })
 const SEL_MS = 3000
@@ -588,8 +728,8 @@ function textW(s) {
   return w
 }
 
-const meetCount = WL_ALL.filter((s) => !isBelow(s)).length
-const warnCount = WL_ALL.filter((s) => isBelow(s)).length
+const meetCount = allStations.filter((s) => !isBelow(s)).length
+const warnCount = allStations.filter((s) => isBelow(s)).length
 
 const rendered = computed(() => {
   const k = view.w / MW
@@ -608,15 +748,16 @@ const rendered = computed(() => {
     return { s, x, y }
   })
   for (const p of pts) {
-    const rr = (p.s.diamond ? 4 : 3.6) + 6
+    const rr = (p.s.cat !== 'sh' ? 4 : 3.6) + 6
     placed.push({ x: p.x - rr * k, y: p.y - rr * k, w: rr * 2 * k, h: rr * 2 * k })
   }
   return pts.map(({ s, x, y }, idx) => {
     const m = stationMetric(s)
     const warn = !!m && m.below
-    const c = warn ? '#e5484d' : s.diamond ? '#26a869' : '#017de4'
+    const diamond = s.cat !== 'sh'
+    const c = warn ? '#e5484d' : (CAT_COLOR[s.cat] || '#017de4')
     const on = FS.sel === s.name
-    const r = on ? 5 : s.diamond ? 4 : 3.6
+    const r = on ? 5 : diamond ? 4 : 3.6
     const val = m ? `${fmt(m.cur, m.kind === 'q' ? 0 : 2)} ${m.unit}` : null
     const nmw = textW(s.name) + 7
     const vw = showVal && val ? textW(val) + 7 : 0
@@ -637,7 +778,7 @@ const rendered = computed(() => {
     }
     if (!pos && on) pos = cands[0]
     const label = pos ? [x + pos.ox, y + pos.oy] : null
-    return { s, x, y, c, r, on, warn, diamond: s.diamond, val: (showVal ? val : null), w, h, label }
+    return { s, x, y, c, r, on, warn, diamond, val: (showVal ? val : null), w, h, label }
   })
 })
 
@@ -773,6 +914,64 @@ const annualRate = computed(() => {
   return (ov.reduce((a, r) => a + r.rate, 0) / ov.length).toFixed(1)
 })
 
+/** 综合情况：先给结论，再分项说明（客户口径） */
+const summary = computed(() => {
+  const metricText = (st) => {
+    const m = stationMetric(st)
+    if (!m) return '—'
+    return `${fmt(m.cur, m.kind === 'z' ? 2 : 0)} ${m.unit}`
+  }
+  const statOf = (arr) => {
+    const bad = arr.filter((st) => isBelow(st))
+    return {
+      n: arr.length,
+      ok: arr.length - bad.length,
+      bad,
+      badText: bad.map((st) => `${st.name}（${metricText(st)}）`).join('、'),
+      badNames: bad.map((st) => st.name).join('、')
+    }
+  }
+  const all = statOf(allStations)
+  const eco = statOf(ecoStations)
+  const sh = statOf(shStations)
+  const a1 = allocStations[0]
+  const am = a1 ? stationMetric(a1) : null
+  const rateNum = Number(annualRate.value)
+  const rate = Number.isFinite(rateNum) ? rateNum : annualRate.value
+
+  const lead = all.bad.length
+    ? `全市 ${all.n} 个控制断面，达标 ${all.ok} 个，低于目标 ${all.bad.length} 个，其中，${all.badText}低于目标值，需重点关注。具体情况如下：`
+    : `全市 ${all.n} 个控制断面全部达标。具体情况如下：`
+
+  return {
+    lead,
+    items: [
+      {
+        k: '跨省河湖',
+        v: eco.bad.length
+          ? `共 ${eco.n} 个断面，达标 ${eco.ok} 个，低于目标 ${eco.bad.length} 个（${eco.badNames}）。`
+          : `${eco.n} 个断面全部达标。`
+      },
+      {
+        k: '跨省江湖',
+        v: a1 && am
+          ? `${a1.name}${isBelow(a1) ? '未达标' : '达标'}（净泄流量 ${metricText(a1)}，目标 ${fmt(am.tgt, 0)} ${am.unit}）。`
+          : '—'
+      },
+      {
+        k: '上海市重点河道',
+        v: sh.bad.length
+          ? `${sh.n} 个断面，达标 ${sh.ok} 个，低于目标 ${sh.bad.length} 个（${sh.badNames}）。`
+          : `${sh.n} 个断面全部达标。`
+      },
+      {
+        k: '年度保障率',
+        v: `今年以来，各控制断面平均年度保障率 ${rate}%。`
+      }
+    ]
+  }
+})
+
 function openAnnual(name) {
   if (drag.moved) { drag.moved = false; return } // 拖图松手这次 click 不弹窗
   const idx = ecoIndex(name)
@@ -867,19 +1066,110 @@ function hideTip() { tip.show = false }
 </script>
 
 <style scoped>
-/* 统计卡：监测总览 4 项 */
-.stat-row { grid-template-columns: repeat(4, 1fr); }
+/* 右侧面板加宽：容纳「跨省河湖」8 列表格 */
+.rt-side { width: 600px; }
+.realtime.side-open .side-tab { right: 600px; }
+.realtime.side-open .map-north,
+.realtime.side-open .map-scale { right: 612px; }
+
+/* 地图顶部统计：翻牌卡片 */
+.map-stats {
+  position: absolute; top: 12px; left: calc(50% - 300px); transform: translateX(-50%);
+  z-index: 7; display: flex; gap: 10px; pointer-events: none;
+}
+.ms-card {
+  width: 140px; padding: 8px 14px 6px; border-radius: 6px;
+  text-align: center;
+  background: #fff; border: 1px solid rgba(23, 50, 74, .12);
+  box-shadow: 0 4px 14px rgba(23, 50, 74, .12);
+}
+.ms-k { font-size: 12px; color: #7f8a99; text-align: center; }
+.ms-flap {
+  position: relative; height: 36px; margin-top: 2px; overflow: hidden;
+  display: flex; align-items: center; justify-content: center; perspective: 220px;
+}
+.ms-v {
+  display: inline-flex; align-items: baseline; gap: 2px;
+  font-size: 24px; font-weight: 800; line-height: 1; color: #17324a;
+  font-variant-numeric: tabular-nums;
+  animation: msFlip .55s cubic-bezier(.3, .7, .4, 1);
+}
+.ms-v i { font-style: normal; font-size: 12px; font-weight: 500; color: #7f8a99; }
+@keyframes msFlip {
+  0% { transform: rotateX(-90deg); opacity: 0; }
+  60% { transform: rotateX(8deg); opacity: 1; }
+  100% { transform: rotateX(0); opacity: 1; }
+}
+
+/* 分类卡片：标题行可点击展开 / 收起，右侧圆形箭头按钮 */
+.card > .hd.hd-toggle { cursor: pointer; user-select: none; }
+.card > .hd.hd-toggle:hover { background: #f1f5fa; }
+.card > .hd .hd-ar {
+  margin-left: auto; width: 18px; height: 18px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: #eaf1f9;
+  transition: background .15s;
+}
+.card > .hd .hd-ar::before {
+  content: ''; width: 6px; height: 6px;
+  border-right: 1.5px solid #4a6785; border-bottom: 1.5px solid #4a6785;
+  transform: rotate(45deg) translate(-1px, -1px);
+  transition: transform .2s;
+}
+.card > .hd .hd-ar.open::before {
+  transform: rotate(-135deg) translate(-1px, -1px);
+}
+.card > .hd.hd-toggle:hover .hd-ar { background: #dceafa; }
+
+/* 跨省河湖表格：固定列宽，不出横向滚动条；过长断面名省略并悬停显示 */
+.eco-card .bd.eco-bd { padding: 0; overflow-y: auto; overflow-x: hidden; }
+.eco-tbl { width: 100%; table-layout: fixed; font-size: 12.5px; }
+.eco-tbl th { padding: 6px 4px; white-space: nowrap; text-align: center; font-size: 12.5px; }
+.eco-tbl td {
+  padding: 6px 4px; font-size: 12.5px; text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.eco-tbl td.num { white-space: nowrap; }
+.eco-tbl .zone {
+  /* color: #5b6b7b;  */
+  font-size: 12.5px; line-height: 1.5;
+}
+.eco-tbl .zone span { display: block; }
+.eco-tbl .river {
+  /* color: #35506a;  */
+  font-size: 12.5px; line-height: 1.5;
+}
+.eco-tbl .sec-text { text-align: center; }
+
+/* 上海市重点河道：名称类列靠左对齐，数值 / 状态保持居中 */
+.sh-tbl thead tr > th:nth-child(-n + 4),
+.sh-tbl tbody tr > td:nth-child(-n + 4) { text-align: left; padding-left: 10px; }
+.sh-tbl thead tr > th:nth-child(1),
+.sh-tbl tbody tr > td:nth-child(1) { padding-left: 6px; }
+/* 低于目标的当前值统一用警示红，与状态列「低于目标」同色 */
+.sh-tbl tbody tr > td.below-val { color: #d43d42; font-weight: 700; }
+
+/* 上海市重点河道：控制断面 + 双控标签 */
+.sh-tbl .sh-name { text-align: left; white-space: nowrap; }
+.dual-tag {
+  display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 8px;
+  font-size: 11px; line-height: 16px; color: #b06a1a; background: #fdf3e4;
+  vertical-align: 1px;
+}
+.eco-tbl .ind { text-align: center; color: #35506a; font-size: 12.5px; }
+.eco-tbl .tag { padding: 1px 6px; font-size: 11.5px; }
 
 /* 年度过程线弹窗 */
 .an-mask {
   position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center;
   padding: 22px; background: rgba(13, 35, 58, .36);
 }
+/* 尺寸参考【站网一张图】的站点弹窗：1020 宽、82% 高 */
 .an-pop {
-  width: min(1180px, 96%);
-  height: 88vh; max-height: calc(100vh - 48px);
+  width: min(1020px, 96%);
+  height: 82%; max-height: calc(100% - 24px);
   overflow: hidden; background: #fff;
-  border-radius: 10px; box-shadow: 0 24px 60px rgba(10, 35, 60, .4);
+  border-radius: 8px; box-shadow: 0 18px 48px rgba(10, 35, 60, .38);
   display: flex; flex-direction: column;
 }
 
@@ -938,7 +1228,10 @@ function hideTip() { tip.show = false }
   background: rgba(255, 255, 255, .12); color: #fff; font-size: 18px; line-height: 1; cursor: pointer;
 }
 .an-x:hover { background: rgba(255, 255, 255, .28); }
-.an-bd { flex: 1; min-height: 0; overflow: auto; padding: 18px 22px 4px; }
+.an-bd {
+  flex: 1; min-height: 0; overflow: auto; padding: 18px 22px 18px;
+  display: flex; flex-direction: column;
+}
 .an-stats { display: flex; gap: 10px; }
 .an-stat {
   flex: 1; padding: 9px 12px; border: 1px solid #dde8f7; border-radius: 6px;
@@ -950,7 +1243,7 @@ function hideTip() { tip.show = false }
   color: #1a7ae0; font-variant-numeric: tabular-nums;
 }
 .an-stat > b i { font-size: 12px; font-weight: 400; font-style: normal; margin-left: 3px; opacity: .8; }
-.an-chart { margin-top: 12px; }
+.an-chart { flex: 1; min-height: 260px; margin-top: 12px; }
 .an-ft { display: flex; justify-content: flex-end; gap: 12px; padding: 10px 22px 20px; }
 .an-btn {
   height: 36px; padding: 0 24px; border: 1px solid #dcdfe6; border-radius: 6px;
@@ -958,23 +1251,58 @@ function hideTip() { tip.show = false }
 }
 .an-btn:hover { border-color: #017de4; color: #017de4; }
 
-/* 地图标题 */
-.wl-title {
-  position: absolute; left: 12px; top: 12px; z-index: 6; pointer-events: none;
-  background: linear-gradient(180deg, rgba(255, 255, 255, .97), rgba(255, 255, 255, .88));
-  border: 1px solid rgba(1, 125, 228, .22); border-left: 3px solid #017de4;
-  border-radius: 6px; padding: 9px 14px; box-shadow: 0 3px 14px rgba(23, 50, 74, .12);
+/* 综合情况（与明细表同版面） */
+.sum-card .bd.sum-bd { padding: 12px 14px; overflow-y: auto; max-height: 300px; }
+
+/* 标题栏右侧：监测时间（横向滚动） */
+.sum-card .hd .hd-time {
+  margin-left: auto; margin-right: 10px;
+  width: 168px; height: 18px; overflow: hidden; position: relative;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 6%, #000 94%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 6%, #000 94%, transparent 100%);
 }
-.wl-title .wt-main { font-size: 15px; font-weight: 700; color: #17324a; letter-spacing: .5px; }
-.wl-title .wt-sub { font-size: 11px; color: #8296a8; margin-top: 3px; }
+.sum-card .hd .hd-time-in {
+  position: absolute; top: 0; left: 0;
+  white-space: nowrap; font-size: 12px; line-height: 18px; color: #8a94a3;
+  font-variant-numeric: tabular-nums;
+  animation: hdTick 10s linear infinite;
+}
+.sum-card .hd .hd-ar { margin-left: 0; }
+/* 滚入 → 停留可读 → 滚出 → 循环 */
+@keyframes hdTick {
+  0% { transform: translateX(170px); }
+  14% { transform: translateX(14px); }
+  72% { transform: translateX(14px); }
+  100% { transform: translateX(-150px); }
+}
+.sum-lead { font-size: 13px; line-height: 1.85; color: #4a5b6d; text-align: justify; }
+.sum-list { margin-top: 4px; }
+.sum-list li {
+  position: relative; padding-left: 13px;
+  font-size: 13px; line-height: 1.85; color: #4a5b6d; text-align: justify;
+}
+.sum-list li::before {
+  content: '·'; position: absolute; left: 1px; top: 0;
+  color: #017de4; font-weight: 700; font-size: 16px; line-height: 1.4;
+}
+.sum-list .sum-k { color: #1d6cbf; font-weight: 700; }
+.sum-v { color: #4a5b6d; }
+
+/* 三张分类表：表头统一弱化，不与上方标题抢视觉 */
+.eco-tbl thead th {
+  background: #fcfdfe; color: #98a4b2; font-weight: 500; font-size: 12px;
+  border-bottom: 1px solid #eef2f6;
+}
 
 /* 图例补充配色 */
-.map-legend i.ok { background: #017de4; box-shadow: 0 0 0 2px rgba(1, 125, 228, .14); }
+.map-legend i.sh { background: #017de4; box-shadow: 0 0 0 2px rgba(1, 125, 228, .14); }
 .map-legend i.warn { background: #e5484d; box-shadow: 0 0 0 2px rgba(229, 72, 77, .16); }
-.map-legend i.aux {
-  width: 9px; height: 9px; border-radius: 0; background: #26a869; transform: rotate(45deg);
-  box-shadow: 0 0 0 2px rgba(38, 168, 105, .16); margin: 1px;
+.map-legend i.eco,
+.map-legend i.alloc {
+  width: 9px; height: 9px; border-radius: 0; transform: rotate(45deg); margin: 1px;
 }
+.map-legend i.eco { background: #26a869; box-shadow: 0 0 0 2px rgba(38, 168, 105, .16); }
+.map-legend i.alloc { background: #8A63D2; box-shadow: 0 0 0 2px rgba(138, 99, 210, .16); }
 
 /* 国家重点河湖：站点名后的氯离子指标（同格内显示，不另占一行） */
 .cl-inline {

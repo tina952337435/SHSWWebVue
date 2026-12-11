@@ -4,8 +4,15 @@
  * 每条记录带一条上报流程状态：预警发布 → 区县确认 → 会商处置 → 归档。
  */
 import { ref } from 'vue'
+import { WL_SECTIONS } from '@/data/waterLevel'
 
 const KEY = 'shsw-eco-warn-records-v1'
+
+/** 断面 → 行政分区（预降仅涉及 9 个上海市重点河道） */
+const DIST_MAP = Object.fromEntries(WL_SECTIONS.map((s) => [s.name, s.district]))
+export function districtOf(section) {
+  return DIST_MAP[section] || '—'
+}
 
 /** 上报流程环节（顺序即流程顺序） */
 export const WARN_FLOW = [

@@ -32,14 +32,23 @@
       </div>
 
       <div class="rp-filter">
-        <select v-model="fYear">
-          <option value="all">全部年份</option>
-          <option v-for="y in YEARS" :key="y" :value="y">{{ y }} 年</option>
-        </select>
-        <select v-model="fType">
-          <option value="all">全部类型</option>
-          <option v-for="t in TYPES" :key="t" :value="t">{{ t }}</option>
-        </select>
+        <div class="rp-f-row">
+          <span class="lb">年份</span>
+          <select v-model="fYear">
+            <option value="all">全部年份</option>
+            <option v-for="y in YEARS" :key="y" :value="y">{{ y }} 年</option>
+          </select>
+        </div>
+        <div class="rp-f-row">
+          <span class="lb">类型</span>
+          <div class="chips">
+            <button type="button" class="chip" :class="{ on: fType === 'all' }" @click="fType = 'all'">全部</button>
+            <button
+              v-for="t in TYPES" :key="t" type="button" class="chip"
+              :class="{ on: fType === t }" @click="fType = t"
+            >{{ t }}</button>
+          </div>
+        </div>
       </div>
 
       <div class="rp-list">
@@ -70,9 +79,12 @@
         </div>
         <div class="up-row">
           <label>类型</label>
-          <select v-model="upType">
-            <option v-for="t in TYPES" :key="t" :value="t">{{ t }}</option>
-          </select>
+          <div class="chips">
+            <button
+              v-for="t in TYPES" :key="t" type="button" class="chip"
+              :class="{ on: upType === t }" @click="upType = t"
+            >{{ t }}</button>
+          </div>
         </div>
         <div class="up-row">
           <label>文件</label>
@@ -278,12 +290,27 @@ function exportCsv() {
 }
 .rp-side-hd .hd-ops { display: flex; align-items: center; gap: 8px; }
 .rp-side-hd .add { height: 30px; padding: 0 13px; font-size: 13px; font-weight: 600; white-space: nowrap; }
-.rp-filter { flex: none; display: flex; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #ebeef5; }
+.rp-filter { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #ebeef5; }
+.rp-f-row { display: flex; align-items: center; gap: 6px; }
+.rp-f-row .lb { flex: none; width: 30px; font-size: 13px; color: #5b6b7b; }
 .rp-filter select {
   flex: 1; min-width: 0; height: 30px; padding: 0 8px; border: 1px solid #dcdfe6; border-radius: 3px;
   font-size: 13px; font-family: inherit; color: #303133; background: #fff; outline: none; cursor: pointer;
 }
 .rp-filter select:focus { border-color: #017de4; }
+
+/* 类型：少选项直接用按钮组，不用下拉 */
+.chips { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 5px; }
+.chip {
+  height: 28px; padding: 0 6px; border: 1px solid #dcdfe6; border-radius: 3px;
+  background: #fff; color: #303133; font-size: 12px; font-family: inherit;
+  line-height: 1; cursor: pointer; white-space: nowrap; transition: all .15s ease;
+}
+.chip:hover { border-color: #017de4; color: #017de4; }
+.chip.on {
+  border-color: #017de4; background: #017de4; color: #fff; font-weight: 600;
+}
+.chip.on:hover { color: #fff; }
 .rp-list { flex: 1; min-height: 0; overflow: auto; padding: 8px; }
 .rp-item {
   padding: 10px 12px; border: 1px solid #e6ebf2; border-radius: 5px; cursor: pointer;

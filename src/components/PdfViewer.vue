@@ -24,9 +24,16 @@
         </div>
       </div>
 
-      <!-- 正文 -->
-      <div ref="stageEl" class="stage">
-        <canvas ref="canvasEl"></canvas>
+      <!-- 正文：所有页竖排连续滚动 -->
+      <div ref="stageEl" class="stage" @scroll="onScroll">
+        <div
+          v-for="p in total" :key="p"
+          :ref="(el) => setPageEl(p, el)"
+          class="page"
+        >
+          <canvas :ref="(el) => setPageCanvas(p, el)"></canvas>
+          <div class="pnum">{{ p }}</div>
+        </div>
         <div v-if="loading" class="ph">正在加载 PDF…</div>
         <div v-else-if="err" class="ph">PDF 加载失败</div>
       </div>
@@ -48,17 +55,27 @@ const zoom = ref(100)
 const loading = ref(true)
 const err = ref(false)
 
-const canvasEl = ref(null)
 const stageEl = ref(null)
+const pageEls = new Map()
+const pageCanvases = new Map()
 const thumbRefs = new Map()
 
 let pdfDoc = null
-let renderTask = null
 let ro = null
+let disposed = false
+const renderTasks = new Map()
 
 function setThumbEl(p, el) {
   if (el) thumbRefs.set(p, el)
   else thumbRefs.delete(p)
+}
+function setPageEl(p, el) {
+  if (el) pageEls.set(p, el)
+  else pageEls.delete(p)
+}
+function setPageCanvas(p, el) {
+  if (el) pageCanvases.set(p, el)
+  else pageCanvases.delete(p)
 }
 
 async function load() {
@@ -73,8 +90,8 @@ async function load() {
     page.value = 1
     loading.value = false
     await nextTick()
-    await renderMain()
     renderThumbs()
+    renderAll()
   } catch (e) {
     loading.value = false
     err.value = true
@@ -82,29 +99,58 @@ async function load() {
   }
 }
 
-async function renderMain() {
-  if (!pdfDoc || !canvasEl.value) return
-  const num = Math.min(Math.max(1, page.value), total.value)
-  const pg = await pdfDoc.getPage(num)
-  const base = pg.getViewport({ scale: 1 })
-  const w = stageEl.value ? Math.max(200, stageEl.value.clientWidth - 40) : 800
-  const scale = (w / base.width) * (zoom.value / 100)
-  const vp = pg.getViewport({ scale })
-  const dpr = window.devicePixelRatio || 1
-  const canvas = canvasEl.value
-  canvas.width = Math.floor(vp.width * dpr)
-  canvas.height = Math.floor(vp.height * dpr)
-  canvas.style.width = `${Math.floor(vp.width)}px`
-  canvas.style.height = `${Math.floor(vp.height)}px`
-  const ctx = canvas.getContext('2d')
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-  if (renderTask) { try { renderTask.cancel() } catch (e) { /* 忽略 */ } }
-  renderTask = pg.render({ canvasContext: ctx, viewport: vp })
-  try { await renderTask.promise } catch (e) { /* 取消时忽略 */ }
+/* 渲染串行化：避免缩放 / 窗口变化时多轮渲染并发写同一 canvas，导致页面倒置或错乱 */
+let mainRendering = false
+let mainPending = false
+
+async function renderAll() {
+  if (mainRendering) { mainPending = true; return }
+  mainRendering = true
+  try {
+    await renderAllOnce()
+  } finally {
+    mainRendering = false
+    if (mainPending && !disposed) {
+      mainPending = false
+      renderAll()
+    }
+  }
 }
 
+async function renderAllOnce() {
+  if (!pdfDoc || disposed) return
+  const stage = stageEl.value
+  const width = stage ? Math.max(200, stage.clientWidth - 48) : 800
+  const dpr = window.devicePixelRatio || 1
+  for (let i = 1; i <= total.value; i++) {
+    if (disposed) return
+    const canvas = pageCanvases.get(i)
+    if (!canvas) continue
+    try {
+      const pg = await pdfDoc.getPage(i)
+      const base = pg.getViewport({ scale: 1 })
+      const scale = (width / base.width) * (zoom.value / 100)
+      const vp = pg.getViewport({ scale })
+      canvas.width = Math.floor(vp.width * dpr)
+      canvas.height = Math.floor(vp.height * dpr)
+      canvas.style.width = `${Math.floor(vp.width)}px`
+      canvas.style.height = `${Math.floor(vp.height)}px`
+      const ctx = canvas.getContext('2d')
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      // 同一页上一轮渲染还没结束的先取消，避免并发写同一 canvas
+      const prev = renderTasks.get(i)
+      if (prev) { try { prev.cancel() } catch (e) { /* 忽略 */ } }
+      const task = pg.render({ canvasContext: ctx, viewport: vp })
+      renderTasks.set(i, task)
+      await task.promise
+    } catch (e) { /* 取消 / 单页失败跳过 */ }
+  }
+}
+
+let thumbsRendering = false
 async function renderThumbs() {
-  if (!pdfDoc) return
+  if (!pdfDoc || disposed || thumbsRendering) return
+  thumbsRendering = true
   const dpr = window.devicePixelRatio || 1
   for (let i = 1; i <= total.value; i++) {
     const c = thumbRefs.get(i)
@@ -122,27 +168,44 @@ async function renderThumbs() {
       await pg.render({ canvasContext: ctx, viewport: vp }).promise
     } catch (e) { /* 单页失败跳过 */ }
   }
+  thumbsRendering = false
 }
 
+/** 滚动到第 p 页（把该页顶端对齐到视口顶部） */
 function go(p) {
-  if (!total.value) return
+  if (!total.value || !stageEl.value) return
   const n = Math.min(Math.max(1, p), total.value)
-  if (n === page.value) return
+  const el = pageEls.get(n)
+  if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' })
   page.value = n
-  renderMain()
 }
 
 function setZoom(z) {
   const n = Math.min(200, Math.max(60, z))
   if (n === zoom.value) return
   zoom.value = n
-  renderMain()
+  renderAll()
+}
+
+/** 滚动时根据视口顶部所处页面更新页码 */
+function onScroll() {
+  if (!stageEl.value || !total.value) return
+  const stage = stageEl.value
+  const top = stage.scrollTop + 8
+  let cur = 1
+  for (let i = 1; i <= total.value; i++) {
+    const el = pageEls.get(i)
+    if (!el) continue
+    if (el.offsetTop <= top) cur = i
+    else break
+  }
+  page.value = cur
 }
 
 let t = null
 function onResize() {
   clearTimeout(t)
-  t = setTimeout(() => renderMain(), 150)
+  t = setTimeout(() => renderAll(), 150)
 }
 
 onMounted(() => {
@@ -154,9 +217,11 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  disposed = true
   clearTimeout(t)
   if (ro) { ro.disconnect(); ro = null }
-  if (renderTask) { try { renderTask.cancel() } catch (e) { /* 忽略 */ } }
+  renderTasks.forEach((task) => { try { task.cancel() } catch (e) { /* 忽略 */ } })
+  renderTasks.clear()
   if (pdfDoc) { try { pdfDoc.destroy() } catch (e) { /* 忽略 */ } }
 })
 </script>
@@ -196,9 +261,18 @@ onBeforeUnmount(() => {
 .stage {
   position: relative;
   flex: 1; min-width: 0; overflow: auto; padding: 16px; background: #fff;
-  display: flex; justify-content: center; align-items: flex-start;
 }
-.stage canvas { background: #fff; box-shadow: 0 2px 12px rgba(20, 50, 80, .16); }
+.page {
+  display: flex; flex-direction: column; align-items: center;
+  margin: 0 auto 16px; max-width: 100%;
+}
+.page canvas {
+  display: block; max-width: 100%; background: #fff;
+  box-shadow: 0 2px 12px rgba(20, 50, 80, .16);
+}
+.page .pnum {
+  margin-top: 6px; font-size: 11px; color: #b0bcc9; font-variant-numeric: tabular-nums;
+}
 .stage .ph {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   font-size: 13px; color: #8a94a3;

@@ -130,3 +130,29 @@ export function extractMonth(year, month, mode, dimKey, seed = 0) {
     summary: splitByDim(total, refTotal, dimKey, seed)
   }
 }
+
+/**
+ * 某年全年模型成果（对比页签用）
+ * 模型按月尺度计算，全年 = 12 个月逐月累计后按维度拆分。
+ * @returns {{ year, total, refTotal, summary }}
+ */
+export function extractYear(year, dimKey, seed = 0) {
+  let total = 0
+  let refTotal = 0
+  for (let m = 1; m <= 12; m++) {
+    const { days } = monthRange(year, m)
+    for (let d = 1; d <= days; d++) {
+      const day = `${year}-${pad(m)}-${pad(d)}`
+      for (let h = 0; h < 24; h++) {
+        total += hourVolume(day, h, 'hour', seed)
+        refTotal += hourRef(day, h, seed)
+      }
+    }
+  }
+  return {
+    year,
+    total: +total.toFixed(3),
+    refTotal: +refTotal.toFixed(3),
+    summary: splitByDim(total, refTotal, dimKey, seed)
+  }
+}

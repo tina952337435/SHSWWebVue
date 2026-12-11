@@ -4,40 +4,32 @@
       <div class="l">
         <span class="lb">年份</span>
         <select v-model="fYear">
-          <option value="all">全部</option>
           <option v-for="y in YEARS" :key="y" :value="String(y)">{{ y }} 年</option>
         </select>
-        <ExportButton @export="exportCsv" />
       </div>
     </div>
 
     <div class="rm-body">
-      <div class="rm-card">
-        <table class="dt">
-          <thead>
-            <tr>
-              <th style="width:64px">序号</th>
-              <th style="width:150px">月份</th>
-              <th style="width:210px">审核进度</th>
-              <th style="width:130px">状态</th>
-              <th style="width:210px">操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="(r, i) in rows" :key="r.month">
-              <td class="muted">{{ i + 1 }}</td>
-              <td><b>{{ r.month }}</b></td>
-              <td>
-                <div class="qc-prog">
-                  <div class="qc-bar">
-                    <i class="ap" :style="{ width: (r.approved ? 100 : 0) + '%' }"></i>
-                    <i class="cf" :style="{ width: (r.approved ? 0 : (r.confirmed / 9 * 100)) + '%' }"></i>
-                  </div>
-                  <span>{{ r.confirmed }}/9 区</span>
-                </div>
-              </td>
-              <td><span class="qc-tag" :class="r.status.k">{{ r.status.n }}</span></td>
-              <td>
+      <div class="yc-grid">
+        <div
+          v-for="r in rows" :key="r.month"
+          class="yc-card" :class="r.status.k"
+        >
+          <span class="yc-wm">{{ monthNum(r.month) }}</span>
+          <div class="yc-inner">
+            <div class="yc-hd">
+              <b class="yc-month">{{ monthLabel(r.month) }}</b>
+              <span class="qc-tag" :class="r.status.k">{{ r.status.n }}</span>
+            </div>
+            <div class="qc-prog yc-prog">
+              <div class="qc-bar">
+                <i class="ap" :style="{ width: (r.approved ? 100 : 0) + '%' }"></i>
+                <i class="cf" :style="{ width: (r.approved ? 0 : (r.confirmed / 9 * 100)) + '%' }"></i>
+              </div>
+              <span>{{ r.confirmed }}/9 区</span>
+            </div>
+            <div class="yc-ops">
+              <template v-if="!r.future">
                 <button class="qc-op" type="button" @click="openDetail(r)">查看</button>
                 <button class="qc-op copy" type="button" title="复制该月质控数据页面链接" @click="copyLink(r)">复制</button>
                 <button
@@ -47,13 +39,10 @@
                   @click="archive(r)"
                 >归档</button>
                 <button v-else class="qc-op revoke" type="button" title="撤回审核，恢复可编辑" @click="revoke(r)">撤回</button>
-              </td>
-            </tr>
-            <tr v-if="!rows.length">
-              <td colspan="5" class="empty">暂无数据</td>
-            </tr>
-          </tbody>
-        </table>
+              </template>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -63,8 +52,6 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import ExportButton from '@/components/ExportButton.vue'
-import { downloadCsv } from '@/utils/csv'
 import { ECO_SECTIONS } from '@/data/ecoFlow'
 import {
   monthConfirmOf, monthApproveOf, approveMonth, revokeMonthApprove, confirmMonth
@@ -73,7 +60,7 @@ import {
 const SH = ECO_SECTIONS.filter((s) => !s.national) // 9 个断面 = 9 个区
 const router = useRouter()
 
-const fYear = ref('all')
+const fYear = ref(String(new Date().getFullYear()))
 const YEARS = (() => {
   const y = new Date().getFullYear()
   return [y, y - 1]
@@ -81,16 +68,17 @@ const YEARS = (() => {
 
 function pad(n) { return String(n).padStart(2, '0') }
 
-/** 可质控月份：去年全年 + 今年到上月（当月数据不完整不计入） */
-function allMonths() {
-  const now = new Date()
-  const y = now.getFullYear()
+/** 某年的 12 个月（新到旧） */
+function yearMonths(year) {
   const out = []
-  for (let yy = y - 1; yy <= y; yy++) {
-    const end = yy === y ? now.getMonth() : 12
-    for (let m = 1; m <= end; m++) out.push(`${yy}-${pad(m)}`)
-  }
-  return out.reverse()
+  for (let m = 12; m >= 1; m--) out.push(`${year}-${pad(m)}`)
+  return out
+}
+
+/** 页面展示的全部月份（用于演示归档初始化） */
+function allMonths() {
+  const y = new Date().getFullYear()
+  return [...yearMonths(y), ...yearMonths(y - 1)]
 }
 
 /** 距当前月份数 */
@@ -100,20 +88,27 @@ function monthsAgo(month) {
   return (now.getFullYear() - y) * 12 + (now.getMonth() + 1 - m)
 }
 
-const rows = computed(() =>
-  allMonths()
-    .filter((m) => fYear.value === 'all' || m.startsWith(fYear.value))
-    .map((month) => {
-      const confirmed = SH.filter((s) => monthConfirmOf(s.name, month)).length
-      const approved = !!monthApproveOf(month)
-      const status = approved
-        ? { k: 'done', n: '已审核' }
-        : confirmed >= SH.length
-          ? { k: 'review', n: '待审核' }
-          : { k: 'pending', n: '待确认' }
-      return { month, confirmed, approved, status }
-    })
-)
+const rows = computed(() => {
+  const now = new Date()
+  const cy = now.getFullYear()
+  const cm = now.getMonth() + 1
+  return yearMonths(Number(fYear.value)).map((month) => {
+    const [y, m] = month.split('-').map(Number)
+    // 当年当月及以后：数据还没到，置灰
+    const future = y === cy && m >= cm
+    if (future) {
+      return { month, confirmed: 0, approved: false, future: true, status: { k: 'future', n: '未到' } }
+    }
+    const confirmed = SH.filter((s) => monthConfirmOf(s.name, month)).length
+    const approved = !!monthApproveOf(month)
+    const status = approved
+      ? { k: 'done', n: '已审核' }
+      : confirmed >= SH.length
+        ? { k: 'review', n: '待审核' }
+        : { k: 'pending', n: '待确认' }
+    return { month, confirmed, approved, future: false, status }
+  })
+})
 
 onMounted(() => {
   // 演示：半年前的月份视为各区已确认并归档（保留已有归档数据的展示效果）
@@ -152,6 +147,14 @@ function revoke(r) {
     .catch(() => {})
 }
 
+function monthLabel(m) {
+  const [y, mo] = m.split('-').map(Number)
+  return `${y}年${mo}月`
+}
+function monthNum(m) {
+  return String(Number(m.split('-')[1]))
+}
+
 function openDetail(r) { router.push(`/zp/qrsj?month=${r.month}`) }
 
 /** 复制该月质控数据页面的链接 */
@@ -176,12 +179,8 @@ async function copyLink(r) {
   }
 }
 
-function exportCsv() {
-  const head = ['序号', '月份', '已确认', '状态']
-  const lines = rows.value.map((r, i) => [i + 1, r.month, `${r.confirmed}/9 区`, r.status.n])
-  downloadCsv('质控管理.csv', head, lines)
-}
 </script>
+
 
 <style scoped>
 /* 左侧年份筛选 */
@@ -200,6 +199,51 @@ function exportCsv() {
 .qc-tag.pending { color: #0b6bb5; background: #e8f2fc; }
 .qc-tag.review { color: #6b4fae; background: #f2edfc; }
 .qc-tag.done { color: #1f9d62; background: #e8f6ee; }
+
+/* 年日历卡片网格：4 列 × 3 行铺满，卡片内容居中 + 月份水印 */
+.rm-body { display: flex; padding: 18px 20px 22px; }
+.yc-grid {
+  flex: 1; min-height: 0;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 20px;
+}
+.yc-card {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  overflow: hidden; background: #fff; border: 1px solid #e6ebf2; border-radius: 8px;
+  padding: 22px 24px; border-left: 3px solid #c0c9d4;
+  transition: box-shadow .15s, border-color .15s;
+}
+.yc-card:hover { box-shadow: 0 6px 18px rgba(20, 50, 80, .12); }
+.yc-card.pending { border-left-color: #0b6bb5; }
+.yc-card.review { border-left-color: #8a63d2; }
+.yc-card.done { border-left-color: #26a869; }
+.yc-card.future { background: #f7f8fa; border-color: #eef1f5; border-left-color: #e2e7ee; box-shadow: none; }
+.yc-card.future .yc-month { color: #b0b8c2; }
+.qc-tag.future { color: #9aa4b0; background: #f1f3f6; }
+
+/* 月份水印 */
+.yc-wm {
+  position: absolute; right: 14px; bottom: -10px;
+  font-size: 88px; font-weight: 800; line-height: 1;
+  color: #f0f4fa; letter-spacing: -2px; user-select: none; pointer-events: none;
+}
+.yc-card.pending .yc-wm { color: #eef4fd; }
+.yc-card.review .yc-wm { color: #f3effc; }
+.yc-card.done .yc-wm { color: #eaf7f0; }
+.yc-card.future .yc-wm { color: #eef1f5; }
+
+.yc-inner {
+  position: relative; z-index: 1; width: 100%;
+  display: flex; flex-direction: column; gap: 16px;
+}
+.yc-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.yc-month { font-size: 17px; font-weight: 700; color: #1f2d3d; }
+.yc-prog { justify-content: flex-start; gap: 10px; }
+.yc-prog .qc-bar { width: 100%; height: 12px; border-radius: 6px; }
+.yc-prog span { font-size: 13px; }
+.yc-ops { display: flex; flex-wrap: wrap; gap: 8px; }
+.yc-ops .qc-op + .qc-op { margin-left: 0; }
+.empty { padding: 40px 0; text-align: center; color: #909399; font-size: 13px; }
 
 .qc-prog { display: flex; align-items: center; gap: 8px; justify-content: center; }
 .qc-bar {

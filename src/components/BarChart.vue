@@ -1,5 +1,6 @@
 <template>
-  <div ref="el" :style="{ width: '100%', height: height + 'px' }"></div>
+  <!-- height 传 0 表示跟随父容器（父级 flex 高度） -->
+  <div ref="el" :style="{ width: '100%', height: height ? height + 'px' : '100%' }"></div>
 </template>
 
 <script setup>

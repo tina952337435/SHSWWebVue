@@ -55,7 +55,7 @@
       <template v-else>
         <div v-for="(c, i) in charts" :key="i" class="chart-box">
           <div class="ct">{{ c.title }}</div>
-          <BarChart :option="c.option" :height="300" />
+          <BarChart :option="c.option" :height="300" @pick="(p) => onPick(c, p)" />
         </div>
         <div v-html="tableHtml"></div>
         <div v-if="noteHtml" v-html="noteHtml"></div>
@@ -69,11 +69,66 @@
     <el-dialog v-model="modelVisible" title="慧水模型计算" width="88%" top="4vh" append-to-body :close-on-click-modal="false">
       <div class="model-host"><ModelCalc /></div>
     </el-dialog>
+
+    <!-- 本地水资源总量 · 分区明细（点击年份柱子弹出） -->
+    <Teleport to="body">
+      <div v-if="detailVisible" class="dt-mask" @click.self="detailVisible = false">
+        <div class="dt-pop">
+          <div class="dt-hd">
+            <b>{{ detailYear }} 年本地水资源总量</b>
+            <button class="dt-x" type="button" @click="detailVisible = false">×</button>
+          </div>
+          <div class="dt-body">
+            <div class="dt-wrap">
+              <div class="dt-toolbar">
+                <div class="dt-seg">
+                  <span :class="{ on: detailDim === 'adm' }" @click="detailDim = 'adm'">行政分区</span>
+                  <span :class="{ on: detailDim === 'zone' }" @click="detailDim = 'zone'">水资源分区</span>
+                </div>
+              </div>
+              <div class="dt-chart">
+                <BarChart :option="detailOption" :height="300" />
+              </div>
+              <div class="dt-table">
+                <table class="dt">
+                  <thead>
+                    <tr>
+                      <th style="width:200px">{{ detailDim === 'adm' ? '行政分区' : '水资源分区' }}</th>
+                      <th class="num">地表水资源量</th>
+                      <th class="num">地下水资源量</th>
+                      <th class="num">地下水资源量与地表水资源不重复量</th>
+                      <th class="num">水资源总量</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr class="sumrow">
+                      <td><b>合计</b></td>
+                      <td class="num">{{ nf(detailTotal.s, 2) }}</td>
+                      <td class="num">{{ nf(detailTotal.g, 2) }}</td>
+                      <td class="num">{{ nf(detailTotal.nr, 2) }}</td>
+                      <td class="num">{{ nf(detailTotal.t, 2) }}</td>
+                    </tr>
+                    <tr v-for="r in detailRows" :key="r.name">
+                      <td>{{ r.name }}</td>
+                      <td class="num">{{ nf(r.s, 2) }}</td>
+                      <td class="num">{{ nf(r.g, 2) }}</td>
+                      <td class="num">{{ nf(r.nr, 2) }}</td>
+                      <td class="num">{{ nf(r.t, 2) }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
 <script setup>
 import { reactive, ref, computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import BarChart from '@/components/BarChart.vue'
 import ExportButton from '@/components/ExportButton.vue'
 import ModelCalc from './ModelCalc.vue'
@@ -113,8 +168,67 @@ const QS = reactive({ y0: 2021, y1: 2023, metric: 'p', tab: 'p:city' })
 
 const modelVisible = ref(false)
 
-const COLORS = ['#017de4', '#67c23a', '#e6a23c', '#9b59b6', '#00a0a8', '#f56c6c']
-const AVG_COLOR = '#f59e0b'
+/* ================= 本地水资源总量 · 分区明细弹窗 ================= */
+const detailVisible = ref(false)
+const detailYear = ref(0)
+const detailDim = ref('adm')
+
+const DETAIL_COLORS = { s: '#f2c14e', g: '#3cb371', t: '#7fc8e8' }
+
+function onPick(c, p) {
+  if (!p || p.componentType !== 'series') return
+  // 只对「本地水资源总量 + 全市」页签生效
+  if (QS.metric !== 't' || c.dim !== 'city') return
+  const y = Number(p.name)
+  const src = RES.adm[y]
+  if (!src || !Object.keys(src).length) {
+    ElMessage.warning({ message: `${y} 年分区明细暂缺`, offset: 78 })
+    return
+  }
+  detailYear.value = y
+  detailDim.value = 'adm'
+  detailVisible.value = true
+}
+
+const detailNames = computed(() => (detailDim.value === 'adm' ? ADM_NAMES : ZONE_NAMES))
+
+const detailTotal = computed(() => RES.city[detailYear.value] || { s: null, g: null, nr: null, t: null })
+
+const detailRows = computed(() => {
+  const src = detailDim.value === 'adm' ? RES.adm[detailYear.value] : RES.zone[detailYear.value]
+  return detailNames.value.map((n) => {
+    const d = (src && src[n]) || {}
+    return { name: n, s: d.s, g: d.g, nr: d.nr, t: d.t }
+  })
+})
+
+const detailOption = computed(() => {
+  const names = detailNames.value
+  const rows = detailRows.value
+  return {
+    tooltip: { trigger: 'axis' },
+    legend: { top: 0 },
+    grid: { left: 74, right: 24, top: 44, bottom: 28 },
+    xAxis: {
+      type: 'category', data: names,
+      axisLabel: { interval: 0, rotate: names.length > 8 ? 24 : 0, fontSize: 11 }
+    },
+    yAxis: {
+      type: 'value', name: '水资源量（亿m³）',
+      nameTextStyle: { fontSize: 11, color: '#909399' },
+      axisLabel: { fontSize: 11, color: '#606266', formatter: (v) => v.toFixed(2) },
+      splitLine: { lineStyle: { color: '#f0f2f5' } }
+    },
+    series: [
+      { name: '地表水资源量', type: 'bar', barMaxWidth: 24, barGap: '0%', barCategoryGap: '32%', itemStyle: { color: DETAIL_COLORS.s }, data: rows.map((r) => r.s) },
+      { name: '地下水资源量', type: 'bar', barMaxWidth: 24, barGap: '0%', itemStyle: { color: DETAIL_COLORS.g }, data: rows.map((r) => r.g) },
+      { name: '水资源总量', type: 'bar', barMaxWidth: 24, barGap: '0%', itemStyle: { color: DETAIL_COLORS.t }, data: rows.map((r) => r.t) }
+    ]
+  }
+})
+
+const COLORS = ['#F5C242', '#4EC9A8', '#A6D7F0', '#9b59b6', '#00a0a8', '#f56c6c']
+const AVG_COLOR = '#8FC5E8'
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
@@ -365,7 +479,9 @@ function barOption(xLabels, series) {
         name: s.name,
         type: 'bar',
         data: s.data,
-        barMaxWidth: 42,
+        barMaxWidth: 22,
+        barGap: '0%',
+        barCategoryGap: '30%',
         itemStyle: s.itemStyle || { color: s.color || COLORS[i % COLORS.length] }
       }
     })
@@ -404,9 +520,11 @@ const charts = computed(() => {
   const m = t.m
 
   if (t.dim === 'city') {
-    const data = ys.map((y) => { const c = RES.city[y]; return c ? cityVal(c, m.k) : null })
+    // x 轴年份按新→旧
+    const ysRev = [...ys].reverse()
+    const data = ysRev.map((y) => { const c = RES.city[y]; return c ? cityVal(c, m.k) : null })
     if (!data.some((v) => v != null)) return []
-    return [{ title: `全市历年${m.n}（${m.u}）`, option: timeBarOption(ys, m.n, data) }]
+    return [{ dim: t.dim, title: `全市历年${m.n}（${m.u}）`, option: timeBarOption(ysRev, m.n, data) }]
   }
 
   if (t.dim === 'adm' || t.dim === 'zone' || t.dim === 'slp') {
@@ -419,7 +537,9 @@ const charts = computed(() => {
     const src = conf.src
     const ys2 = ys.filter((y) => hasY(src, y))
     if (!ys2.length) return []
-    const series = ys2.map((y, i) => ({
+    // 年份序列按新→旧
+    const ysRev = [...ys2].reverse()
+    const series = ysRev.map((y, i) => ({
       name: `${y} 年`,
       color: COLORS[i % COLORS.length],
       data: names.map((n) => { const d = (src[y] || {})[n]; return d && d[m.k] != null ? d[m.k] : null })
@@ -429,14 +549,15 @@ const charts = computed(() => {
       color: AVG_COLOR,
       data: names.map((n) => avg(ys2.map((y) => { const d = (src[y] || {})[n]; return d && d[m.k] != null ? d[m.k] : null })))
     })
-    return [{ title: `${conf.label} ${m.n}（${m.u}）`, option: barOption(names, series) }]
+    return [{ dim: t.dim, title: `${conf.label} ${m.n}（${m.u}）`, option: barOption(names, series) }]
   }
 
   if (t.dim === 'th' || t.dim === 'cj') {
     const data = t.dim === 'th' ? RES.taihui : RES.changjiang
     const name = t.dim === 'th' ? '太湖流域来水量' : '长江干流来水量'
-    const vals = ys.map((y) => (data[y] != null ? data[y] : null))
-    return [{ title: `${name}历年（亿m³）`, option: timeBarOption(ys, name, vals) }]
+    const ysRev = [...ys].reverse()
+    const vals = ysRev.map((y) => (data[y] != null ? data[y] : null))
+    return [{ dim: t.dim, title: `${name}历年（亿m³）`, option: timeBarOption(ysRev, name, vals) }]
   }
 
   return []
@@ -455,4 +576,44 @@ const charts = computed(() => {
 
 /* 弹窗内承载模型页 */
 .model-host { height: 76vh; }
+
+/* 本地水资源总量 · 分区明细：蓝色渐变头部，固定高度，表格内部滚动 */
+.dt-mask {
+  position: fixed; inset: 0; z-index: 3000;
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px; background: rgba(13, 35, 58, .4);
+}
+.dt-pop {
+  width: min(980px, 96vw); height: min(780px, 90vh);
+  display: flex; flex-direction: column; overflow: hidden;
+  background: #fff; border-radius: 10px; box-shadow: 0 24px 60px rgba(10, 35, 60, .4);
+}
+.dt-hd {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  height: 60px; padding: 0 20px;
+  background: linear-gradient(135deg, #1c86e8, #005db8); color: #fff;
+}
+.dt-hd b { font-size: 17px; font-weight: 700; letter-spacing: .3px; }
+.dt-x {
+  width: 28px; height: 28px; padding: 0; flex: none;
+  border: 1px solid rgba(255, 255, 255, .5); border-radius: 50%;
+  background: rgba(255, 255, 255, .12); color: #fff; font-size: 18px; line-height: 1; cursor: pointer;
+}
+.dt-x:hover { background: rgba(255, 255, 255, .28); }
+.dt-body { flex: 1; min-height: 0; display: flex; padding: 14px 18px 16px; }
+.dt-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.dt-toolbar { flex: none; display: flex; justify-content: flex-end; margin-bottom: 6px; }
+.dt-seg { display: inline-flex; padding: 2px; border-radius: 8px; background: #eef2f7; border: 1px solid #e6ebf2; }
+.dt-seg span {
+  min-width: 84px; height: 26px; display: flex; align-items: center; justify-content: center;
+  font-size: 13px; color: #5b6b7b; border-radius: 6px; cursor: pointer; user-select: none;
+}
+.dt-seg span.on { background: #fff; color: #017de4; font-weight: 600; box-shadow: 0 1px 4px rgba(23, 50, 74, .16); }
+.dt-chart { flex: none; }
+.dt-table {
+  flex: 1; min-height: 0; overflow: auto; margin-top: 8px;
+  border: 1px solid #ebeef5; border-radius: 5px;
+}
+.dt-table table.dt thead th { position: sticky; top: 0; z-index: 1; background: #f7f9fb; }
+.dt-table .sumrow td { background: #f0f7f2; }
 </style>

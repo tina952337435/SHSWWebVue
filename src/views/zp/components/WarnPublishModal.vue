@@ -13,12 +13,7 @@
           <label>断面</label>
           <select v-model="form.section">
             <option value="" disabled>请选择断面</option>
-            <optgroup label="上海市重点河道">
-              <option v-for="s in WL_SECTIONS" :key="s.name" :value="s.name">{{ s.name }}（{{ s.district }}）</option>
-            </optgroup>
-            <optgroup label="国家重点河湖">
-              <option v-for="s in WL_AUX" :key="s.name" :value="s.name">{{ s.name }}</option>
-            </optgroup>
+            <option v-for="s in WL_SECTIONS" :key="s.name" :value="s.name">{{ s.name }}（{{ s.district }}）</option>
           </select>
         </div>
         <div class="pd-field">
@@ -52,7 +47,7 @@
 <script setup>
 import { reactive, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { WL_SECTIONS, WL_AUX } from '@/data/waterLevel'
+import { WL_SECTIONS } from '@/data/waterLevel'
 import { publish } from '@/store/ecoWarnRecords'
 
 const props = defineProps({

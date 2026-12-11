@@ -168,8 +168,36 @@
               <tspan font-weight="600" fill="#1f9d62">入 {{ fmtWan(g.inn) }}</tspan><tspan dx="2" fill="#97a5b4">万 m³</tspan>
             </text>
           </g>
+
+          <!-- 黄浦江 / 苏州河 进出水量 -->
+          <g
+            v-for="r in riverFlows" :key="r.k"
+            class="fgrp"
+            :transform="`translate(${r.x.toFixed(1)} ${r.y.toFixed(1)}) scale(${scaleK}) translate(${(-r.x).toFixed(1)} ${(-r.y).toFixed(1)})`"
+            pointer-events="none"
+          >
+            <rect
+              :x="(r.x - r.w / 2).toFixed(1)" :y="(r.y - 58).toFixed(1)" :width="r.w" height="46" rx="4"
+              fill="rgba(255,255,255,.97)" :stroke="r.color" stroke-opacity=".5" stroke-width=".9"
+              filter="url(#wmFlagShadow)"
+            />
+            <rect :x="(r.x - r.w / 2).toFixed(1)" :y="(r.y - 58).toFixed(1)" width="3" height="46" :fill="r.color" />
+            <text
+              :x="(r.x - r.w / 2 + 9).toFixed(1)" :y="(r.y - 46).toFixed(1)"
+              font-size="8" font-weight="700" :fill="r.color"
+            >{{ r.n }}</text>
+            <text :x="(r.x - r.w / 2 + 9).toFixed(1)" :y="(r.y - 33.5).toFixed(1)" font-size="7.2">
+              <tspan font-weight="600" fill="#017de4">出 {{ fmtWan(r.out) }}</tspan><tspan dx="2" fill="#97a5b4">万 m³</tspan>
+            </text>
+            <text :x="(r.x - r.w / 2 + 9).toFixed(1)" :y="(r.y - 21.5).toFixed(1)" font-size="7.2">
+              <tspan font-weight="600" fill="#1f9d62">入 {{ fmtWan(r.inn) }}</tspan><tspan dx="2" fill="#97a5b4">万 m³</tspan>
+            </text>
+          </g>
         </g>
       </svg>
+
+      <!-- 地图标题 -->
+      <div class="map-title">{{ mapTitle }}</div>
 
       <!-- 悬停提示 -->
       <div v-if="hovered" class="wm-tip" :style="{ left: tip.x + 'px', top: tip.y + 'px' }">
@@ -196,12 +224,6 @@
         <span class="pill">{{ t.n }}</span>
       </div>
     </aside>
-
-    <!-- 全市总量（表格左侧悬浮卡片） -->
-    <div v-if="!isFlow" class="wm-total">
-      <span class="lb">全市{{ curTopic.k === 's' ? '地表水' : '地下水' }}总量</span>
-      <span class="val">{{ total.toFixed(2) }} <i>亿 m³</i></span>
-    </div>
 
     <!-- 收起 / 展开右侧表格 -->
     <button
@@ -240,15 +262,9 @@
         <span class="tb-ops"><ExportButton @export="exportCsv" /></span>
       </div>
 
-      <!-- 数量图表：柱状图 / 饼图 -->
+      <!-- 数量图表：进出水量为「出 / 入」两个饼图；其余专题固定柱状图 -->
       <div v-if="tableRows.length" class="wm-chart">
-        <div class="ch-hd">
-          <div class="ch-type">
-            <span :class="{ on: chartType === 'bar' }" @click="chartType = 'bar'">柱状图</span>
-            <span :class="{ on: chartType === 'pie' }" @click="chartType = 'pie'">饼图</span>
-          </div>
-        </div>
-        <BarChart :option="chartOption" :height="168" />
+        <BarChart :option="isFlow ? flowPieOption : chartOption" :height="isFlow ? 200 : 168" />
       </div>
 
       <div class="side-table">
@@ -256,38 +272,58 @@
           <thead>
             <tr>
               <th style="width: 56px">序号</th>
-              <th>{{ primaryCol }}</th>
               <template v-if="!isFlow">
+                <th>{{ primaryCol }}</th>
                 <th class="num" style="width: 120px">{{ metricName }}</th>
                 <th class="num" style="width: 76px">占比</th>
               </template>
               <template v-else>
-                <th style="width: 70px">类型</th>
-                <th class="num" style="width: 120px">水量(万m³)</th>
+                <th style="width: 100px">位置</th>
+                <th>站名</th>
+                <th class="num" style="width: 104px">入水量(万m³)</th>
+                <th class="num" style="width: 104px">出水量(万m³)</th>
               </template>
             </tr>
           </thead>
           <tbody>
             <tr
-              v-for="(r, i) in tableRows" :key="r.name"
+              v-for="(r, i) in tableRows" :key="r.key || r.name"
               :class="{ sel: sel === r.name }"
               @click="sel = sel === r.name ? '' : r.name"
             >
               <td class="muted">{{ i + 1 }}</td>
-              <td class="nm"><b>{{ r.name }}</b></td>
               <template v-if="!isFlow">
+                <td class="nm"><b>{{ r.name }}</b></td>
                 <td class="num">{{ r.value.toFixed(2) }}</td>
                 <td class="num">{{ r.share }}%</td>
               </template>
               <template v-else>
-                <td>{{ r.out ? '出' : '入' }}</td>
-                <td class="num">{{ fmtWan(r.value) }}</td>
+                <td v-if="r.span !== 0" :rowspan="r.span || 1">{{ r.location }}</td>
+                <td class="nm"><b>{{ r.name }}</b></td>
+                <td class="num">{{ fmtWan(r.innW) }}</td>
+                <td class="num">{{ fmtWan(r.outW) }}</td>
               </template>
             </tr>
             <tr v-if="!tableRows.length">
-              <td colspan="4" class="empty">暂无数据</td>
+              <td :colspan="isFlow ? 5 : 4" class="empty">暂无数据</td>
             </tr>
           </tbody>
+          <tfoot v-if="tableRows.length">
+            <tr class="tot">
+              <template v-if="!isFlow">
+                <td></td>
+                <td class="nm"><b>全市总量</b></td>
+                <td class="num"><b>{{ total.toFixed(2) }}</b></td>
+                <td class="num">100%</td>
+              </template>
+              <template v-else>
+                <td></td>
+                <td colspan="2"><b>合计</b></td>
+                <td class="num"><b>{{ fmtWan(flowSums.inn) }}</b></td>
+                <td class="num"><b>{{ fmtWan(flowSums.out) }}</b></td>
+              </template>
+            </tr>
+          </tfoot>
         </table>
       </div>
 
@@ -369,6 +405,11 @@ const topicName = computed(() => {
 })
 const metricName = computed(() => curTopic.value.n)
 const primaryCol = computed(() => (isFlow.value ? '断面' : DIM_NAME[dim.value] || '行政区'))
+/** 地图上方标题，如「2023年行政区地表水资源量」 */
+const mapTitle = computed(() => {
+  if (isFlow.value) return `${flowRange.value[0]} 至 ${flowRange.value[1]} 边界进出水量`
+  return `${year.value}年${DIM_NAME[dim.value] || '行政区'}${curTopic.value.n}`
+})
 
 function setTopic(k) {
   topic.value = k
@@ -709,16 +750,79 @@ const flowGroups = computed(() =>
   })
 )
 
+/** 黄浦江 / 苏州河的进出水量（演示口径：按所选区间天数换算） */
+const RIVER_FLOW_DEFS = [
+  { k: 'r-hpj', n: '黄浦江', color: '#1a6dbb', qOut: 310, qIn: 120, lon: 121.545, lat: 31.385 },
+  { k: 'r-szh', n: '苏州河', color: '#1f8a55', qOut: 55, qIn: 30, lon: 121.175, lat: 31.105 }
+]
+
+function rangeDays(s, e) {
+  if (!s || !e) return 0
+  const a = new Date(`${s}T00:00:00`)
+  const b = new Date(`${e}T00:00:00`)
+  if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return 0
+  return Math.max(0, Math.round((b - a) / 86400000) + 1)
+}
+
+const riverFlows = computed(() => {
+  const [s, e] = flowRange.value
+  const days = rangeDays(s, e)
+  return RIVER_FLOW_DEFS.map((d) => {
+    const [x, y] = proj(d.lon, d.lat)
+    const out = (d.qOut * 86400 * days) / 1e8
+    const inn = (d.qIn * 86400 * days) / 1e8
+    const lineLen = Math.max(
+      `出 ${fmtWan(out)} 万 m³`.length,
+      `入 ${fmtWan(inn)} 万 m³`.length
+    )
+    return { ...d, x, y, out, inn, w: Math.max(d.n.length * 9, lineLen * 4.8) + 16 }
+  })
+})
+
 /* ---------------- 右侧表格 ---------------- */
 const tableRows = computed(() => {
   if (isFlow.value) {
-    return flowPoints.value.slice().sort((a, b) => Math.abs(b.net) - Math.abs(a.net))
+    const [s, e] = flowRange.value
+    let tot = null
+    try {
+      tot = calcInOut('day', s, e, FLOW_POINTS.map((p) => p.k)).total
+    } catch (err) { tot = null }
+    const stationRows = FLOW_POINTS.map((p, i) => ({
+      key: p.k,
+      location: p.group,
+      name: p.name,
+      innW: tot ? (tot.stationInn[i] || 0) : 0,
+      outW: tot ? (tot.stationOut[i] || 0) : 0
+    }))
+    const riverRows = riverFlows.value.map((r) => ({
+      key: r.k,
+      location: r.n,
+      name: '—',
+      innW: r.inn,
+      outW: r.out
+    }))
+    const list = [...stationRows, ...riverRows]
+    // 同一位置的行合并单元格
+    const counts = {}
+    list.forEach((r) => { counts[r.location] = (counts[r.location] || 0) + 1 })
+    const seen = new Set()
+    list.forEach((r) => {
+      if (seen.has(r.location)) { r.span = 0 }
+      else { r.span = counts[r.location]; seen.add(r.location) }
+    })
+    return list
   }
   return regionData.value.map((r) => ({
     ...r,
     share: total.value ? ((r.value / total.value) * 100).toFixed(1) : '0.0'
   }))
 })
+
+/** 进出水量合计：入 / 出（亿m³） */
+const flowSums = computed(() => tableRows.value.reduce(
+  (a, r) => ({ inn: a.inn + (r.innW || 0), out: a.out + (r.outW || 0) }),
+  { inn: 0, out: 0 }
+))
 
 /* ---------------- 表格上方图表 ---------------- */
 const PIE_COLORS = ['#3D85C6', '#5FA8E0', '#7AC1E8', '#4A90C2', '#9CC6EE', '#2E6DA4', '#6FA8D6', '#8CC0E4', '#5C8FB8', '#A9D1EA', '#3A76A8', '#7FA8C9', '#95B8D1', '#6B9CC4', '#B9D9F0']
@@ -793,10 +897,60 @@ const chartOption = computed(() => {
   }
 })
 
+/** 进出水量专题：出、入两个环形饼图，按位置分片；中心轮播展示各位置水量 */
+const FLOW_PIE_COLORS = ['#3D85C6', '#8A63D2', '#26A869', '#1a6dbb', '#5FA8E0', '#6FA8D6']
+const flowPieIdx = ref(0)
+let flowPieTimer = null
+
+const flowPieOption = computed(() => {
+  const list = [
+    ...flowGroups.value.map((g) => ({ name: g.n, out: g.out, inn: g.inn })),
+    ...riverFlows.value.map((r) => ({ name: r.n, out: r.out, inn: r.inn }))
+  ]
+  const idx = list.length ? flowPieIdx.value % list.length : 0
+  const cur = list[idx] || { name: '', out: 0, inn: 0 }
+  const mk = (key) => list.map((d, i) => ({
+    name: d.name,
+    value: +d[key].toFixed(3),
+    itemStyle: { color: FLOW_PIE_COLORS[i % FLOW_PIE_COLORS.length] }
+  }))
+  return {
+    title: [
+      { text: '出水量', left: '25%', top: 0, textAlign: 'center', textStyle: { fontSize: 11, color: '#5b6b7b', fontWeight: 600 } },
+      { text: '入水量', left: '75%', top: 0, textAlign: 'center', textStyle: { fontSize: 11, color: '#5b6b7b', fontWeight: 600 } },
+      { text: `${fmtWan(cur.out)}万m³`, left: '25%', top: '46%', textAlign: 'center', textStyle: { fontSize: 12, fontWeight: 700, color: '#33475b' } },
+      { text: cur.name, left: '25%', top: '59%', textAlign: 'center', textStyle: { fontSize: 10, color: '#8a94a3' } },
+      { text: `${fmtWan(cur.inn)}万m³`, left: '75%', top: '46%', textAlign: 'center', textStyle: { fontSize: 12, fontWeight: 700, color: '#33475b' } },
+      { text: cur.name, left: '75%', top: '59%', textAlign: 'center', textStyle: { fontSize: 10, color: '#8a94a3' } }
+    ],
+    tooltip: {
+      trigger: 'item',
+      formatter: (p) => `${p.seriesName}<br/>${p.name}：<b>${fmtWan(p.value)}</b> 万m³（${p.percent}%）`
+    },
+    series: [
+      {
+        name: '出水量', type: 'pie', center: ['25%', '54%'], radius: ['48%', '76%'],
+        label: { show: false }, labelLine: { show: false },
+        itemStyle: { borderColor: '#fff', borderWidth: 1 }, data: mk('out')
+      },
+      {
+        name: '入水量', type: 'pie', center: ['75%', '54%'], radius: ['48%', '76%'],
+        label: { show: false }, labelLine: { show: false },
+        itemStyle: { borderColor: '#fff', borderWidth: 1 }, data: mk('inn')
+      }
+    ]
+  }
+})
+
+onMounted(() => {
+  flowPieTimer = setInterval(() => { flowPieIdx.value += 1 }, 2400)
+})
+onBeforeUnmount(() => { clearInterval(flowPieTimer) })
+
 function exportCsv() {
   if (isFlow.value) {
-    const head = ['序号', '断面', '边界', '类型', '水量(万m³)']
-    const lines = tableRows.value.map((r, i) => [i + 1, r.name, r.group, r.out ? '出' : '入', fmtWan(r.value)])
+    const head = ['序号', '位置', '站名', '入水量(万m³)', '出水量(万m³)']
+    const lines = tableRows.value.map((r, i) => [i + 1, r.location, r.name, fmtWan(r.innW), fmtWan(r.outW)])
     downloadCsv(`水资源量一张图_进出水量_${flowRange.value[0]}_${flowRange.value[1]}.csv`, head, lines)
     return
   }
@@ -994,20 +1148,17 @@ onBeforeUnmount(() => {
 .wm-map svg { width: 100%; height: 100%; display: block; }
 .wm-map image { filter: saturate(1.12) brightness(1.02); }
 
-/* 全市总量卡片（表格左侧） */
-.wm-total {
-  position: absolute; top: 14px; right: 500px; z-index: 8;
-  min-width: 196px; padding: 12px 16px; pointer-events: none;
-  background: rgba(255, 255, 255, .97);
-  border: 1px solid rgba(1, 125, 228, .18);
-  border-left: 3px solid #017de4; border-radius: 8px;
-  box-shadow: 0 4px 16px rgba(23, 50, 74, .12);
-  transition: right .18s ease;
+/* 地图中间上方的标题：右侧面板展开时，按剩余可视区域居中 */
+.map-title {
+  position: absolute; left: 50%; top: 16px; transform: translateX(-50%); z-index: 6;
+  pointer-events: none; white-space: nowrap;
+  background: rgba(255, 255, 255, .98);
+  border: 1px solid rgba(1, 125, 228, .3); border-radius: 20px;
+  padding: 9px 30px; font-size: 18px; font-weight: 700; color: #17324a;
+  letter-spacing: .5px;
+  box-shadow: 0 6px 20px rgba(23, 50, 74, .18);
 }
-.wm-total .lb { display: block; font-size: 12.5px; color: #5b6b7b; }
-.wm-total .val { display: block; margin-top: 5px; font-size: 24px; font-weight: 700; color: #17324a; line-height: 1.15; }
-.wm-total .val i { font-style: normal; font-size: 12.5px; font-weight: 400; color: #909399; margin-left: 2px; }
-.wm:not(.side-open) .wm-total { right: 44px; }
+.wm.side-open .map-title { left: calc(50% - 245px); }
 
 /* 收起 / 展开右侧表格 */
 .wm .side-tab { right: 10px; }
@@ -1155,5 +1306,10 @@ onBeforeUnmount(() => {
 .side-table table.dt td { padding: 7px 6px; }
 .side-table table.dt tbody tr { cursor: pointer; }
 .side-table table.dt .nm b { font-weight: 700; }
+/* 合计行吸底 */
+.side-table table.dt tfoot td {
+  position: sticky; bottom: 0; background: #f6f9fc;
+  border-top: 1px solid #e4eef8; font-weight: 700; color: #17324a;
+}
 
 </style>
