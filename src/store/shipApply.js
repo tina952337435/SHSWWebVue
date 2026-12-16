@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { APPLICATIONS } from '@/data/ships'
 
-const KEY = 'shsw-ship-apply-v1'
+const KEY = 'shsw-ship-apply-v2'
 
 function load() {
   try {
@@ -23,18 +23,22 @@ function save() {
   }
 }
 
-/** 新建用船申请 */
+/** 新建用船申请（新增后状态为 审批中） */
 export function addApplication(a) {
   const now = new Date()
-  const p = (n) => String(n).padStart(2, '0')
   const item = {
-    id: `YC2026${String(100 + list.value.length).slice(-3)}`,
-    status: '待审批',
+    id: a.id,
+    team: a.team,
+    owner: a.owner,
+    ship: a.ship,
     start: a.start,
-    end: a.end,
-    hours: a.hours,
-    month: Number(a.start.slice(5, 7)) || now.getMonth() + 1,
-    ...a
+    fromPort: a.fromPort,
+    crew: a.crew,
+    toPort: a.toPort,
+    reason: a.reason,
+    status: '审批中',
+    hours: a.hours != null ? a.hours : 4,
+    month: Number((a.start || '').slice(5, 7)) || now.getMonth() + 1
   }
   list.value.unshift(item)
   save()

@@ -52,18 +52,15 @@ ul, li { list-style: none; }
 .topbar .logo .tt { font-size: 22px; font-weight: 600; letter-spacing: 0; text-shadow: 0 1px 2px rgba(0, 0, 0, .1); }
 .topbar .topnav { margin-left: 40px; display: flex; align-items: center; flex: none; }
 .topbar .topnav a {
-  display: flex; align-items: center; gap: 4px;
-  height: 38px; line-height: 38px; padding: 0 18px 0 10px; margin: 0 3px;
+  display: flex; align-items: center; gap: 5px;
+  height: 38px; line-height: 38px; padding: 0 16px 0 13px; margin: 0 3px;
   border-radius: 50px; font-size: 16px;
   font-family: Arial, "Microsoft YaHei", "PingFang SC", sans-serif;
   color: #fff; cursor: pointer; white-space: nowrap; user-select: none;
 }
-/* 图标底板：实心图形放在浅色圆角块里，视觉更饱满、和粗体菜单字更协调 */
+/* 图标：实心图形统一 19px 外框、图形撑满视窗，与文字间距 5px */
 .topbar .topnav a .ni {
-  width: 26px; height: 26px; flex: none; padding: 4px;
-  border-radius: 8px; 
-  /* background: rgba(255, 255, 255, .17); */
-  transition: background .15s;
+  width: 19px; height: 19px; flex: none; display: block;
 }
 .topbar .topnav a:hover { background: transparent; }
 .topbar .topnav a:hover .ni { 
@@ -85,13 +82,13 @@ ul, li { list-style: none; }
 @media (max-width: 1200px) {
   .topbar .logo { gap: 6px; }
   .topbar .topnav { margin-left: 10px; }
-  .topbar .topnav a { padding: 0 10px 0 6px; font-size: 13px; }
-  .topbar .topnav a .ni { width: 22px; height: 22px; padding: 3px; border-radius: 7px; }
+  .topbar .topnav a { padding: 0 10px 0 8px; font-size: 13px; gap: 4px; }
+  .topbar .topnav a .ni { width: 17px; height: 17px; }
   .topbar .logo .tt { font-size: 18px; }
 }
 @media (max-width: 992px) {
-  .topbar .topnav a { padding: 0 8px 0 5px; font-size: 12px; }
-  .topbar .topnav a .ni { width: 20px; height: 20px; padding: 3px; border-radius: 6px; }
+  .topbar .topnav a { padding: 0 8px 0 6px; font-size: 12px; gap: 4px; }
+  .topbar .topnav a .ni { width: 16px; height: 16px; }
   .topbar .logo .tt { font-size: 16px; }
 }
 

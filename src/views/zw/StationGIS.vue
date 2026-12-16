@@ -147,18 +147,18 @@
               :r="d.r * uK"
               :fill="d.st.status === '在线' ? CAT_COLORS['水文'] : '#909399'"
               stroke="#fff"
-              :stroke-width="1.4 * uK"
+              :stroke-width="1.1 * uK"
             />
             <!-- 水位站：方 -->
             <rect
               v-else-if="catOf(d.st) === '水位'"
-              :x="-d.r * uK"
-              :y="-d.r * uK"
-              :width="(d.r * 2) * uK"
-              :height="(d.r * 2) * uK"
+              :x="-d.r * 0.88 * uK"
+              :y="-d.r * 0.88 * uK"
+              :width="(d.r * 1.76) * uK"
+              :height="(d.r * 1.76) * uK"
               :fill="d.st.status === '在线' ? CAT_COLORS['水位'] : '#909399'"
               stroke="#fff"
-              :stroke-width="1.4 * uK"
+              :stroke-width="1.1 * uK"
             />
             <!-- 降水站：三角 -->
             <polygon
@@ -166,7 +166,7 @@
               :points="tri(d.r)"
               :fill="d.st.status === '在线' ? CAT_COLORS['降水'] : '#909399'"
               stroke="#fff"
-              :stroke-width="1.4 * uK"
+              :stroke-width="1.1 * uK"
             />
             <!-- 水质站：菱形 -->
             <polygon
@@ -174,7 +174,7 @@
               :points="diamond(d.r)"
               :fill="d.st.status === '在线' ? CAT_COLORS['水质'] : '#909399'"
               stroke="#fff"
-              :stroke-width="1.4 * uK"
+              :stroke-width="1.1 * uK"
             />
             <!-- 地下水站：倒三角 -->
             <polygon
@@ -182,15 +182,15 @@
               :points="triDown(d.r)"
               :fill="d.st.status === '在线' ? CAT_COLORS['地下水'] : '#909399'"
               stroke="#fff"
-              :stroke-width="1.4 * uK"
+              :stroke-width="1.1 * uK"
             />
-            <!-- 其他站：空心小圆（避免和离线灰点混淆） -->
+            <!-- 其他站：空心圆（避免和离线灰点混淆） -->
             <circle
               v-else
-              :r="d.r * 0.82 * uK"
+              :r="d.r * 1.05 * uK"
               fill="#fff"
               :stroke="d.st.status === '在线' ? CAT_COLORS['其他'] : '#909399'"
-              :stroke-width="1.6 * uK"
+              :stroke-width="1.5 * uK"
             />
 
             <circle
@@ -198,7 +198,7 @@
               :r="(d.r + 3.5) * uK"
               fill="none"
               stroke="#017de4"
-              :stroke-width="1.4 * uK"
+              :stroke-width="1.1 * uK"
             />
 
             <g v-if="showLabels && d.label" pointer-events="none">
@@ -335,7 +335,6 @@
                   <div class="vid-tm">{{ nowText }}</div>
                 </div>
               </div>
-              <div class="gs-note">演示环境未接入视频流，正式版对接站房视频平台，支持云台控制与抓拍。</div>
             </div>
 
             <!-- 特征值 -->
@@ -378,7 +377,6 @@
                   </tr>
                 </tbody>
               </table>
-              <div class="gs-note">设备更换记录由运维系统自动同步，避免台账与运维两张皮。</div>
             </div>
           </div>
         </div>
@@ -416,7 +414,6 @@
           :max="MAX_YEAR"
           step="1"
         />
-        <span class="tl-count">在册 <b>{{ visibleStations.length }}</b> 站<template v-if="addedThisYear">，本年新增 <b>{{ addedThisYear }}</b></template><template v-if="removedThisYear">，撤站 <b class="off">{{ removedThisYear }}</b></template></span>
         <button class="tl-evo" type="button" @click="evo.open = true">沿革记录</button>
       </div>
     </div>
@@ -1083,11 +1080,10 @@ const dots = computed(() => {
   }
   return list.map((s) => {
     const [x, y] = XY.get(s.code)
-    const basic = s.cls === '基本站'
     return {
       st: s,
       x, y,
-      r: basic ? 7.5 : 6,
+      r: 5.2,
       label: labelSet.has(s.code),
       w: (s.nm.length * 8.4 + 4) * uK.value
     }
@@ -1097,16 +1093,17 @@ const dots = computed(() => {
   })
 })
 
+// 各形状按「与圆面积相等」换算，保证圆、方、三角、菱形在地图上看起来一样大
 const tri = (r) => {
-  const a = r * uK.value
-  return `0,${-a} ${a * 0.9},${a * 0.75} ${-a * 0.9},${a * 0.75}`
+  const a = r * 1.3 * uK.value
+  return `0,${-a} ${a * 0.95},${a * 0.78} ${-a * 0.95},${a * 0.78}`
 }
 const triDown = (r) => {
-  const a = r * uK.value
-  return `0,${a} ${a * 0.9},${-a * 0.75} ${-a * 0.9},${-a * 0.75}`
+  const a = r * 1.3 * uK.value
+  return `0,${a} ${a * 0.95},${-a * 0.78} ${-a * 0.95},${-a * 0.78}`
 }
 const diamond = (r) => {
-  const a = r * uK.value
+  const a = r * 1.27 * uK.value
   return `0,${-a} ${a},0 0,${a} ${-a},0`
 }
 const penta = (r) => {
@@ -1298,12 +1295,12 @@ function buildSvg() {
     const cy = Y(y)
     const cat = catOf(st)
     const c = st.status === '在线' ? CAT_COLORS[cat] : '#909399'
-    const r = st.cls === '基本站' ? 3.6 : 2.6
-    if (cat === '水位') g += `<rect x="${(cx - r).toFixed(1)}" y="${(cy - r).toFixed(1)}" width="${(r * 2).toFixed(1)}" height="${(r * 2).toFixed(1)}" fill="${c}"/>`
-    else if (cat === '降水') g += `<polygon points="${cx.toFixed(1)},${(cy - r * 1.2).toFixed(1)} ${(cx + r).toFixed(1)},${(cy + r * .8).toFixed(1)} ${(cx - r).toFixed(1)},${(cy + r * .8).toFixed(1)}" fill="${c}"/>`
-    else if (cat === '水质') g += `<polygon points="${cx.toFixed(1)},${(cy - r * 1.2).toFixed(1)} ${(cx + r * 1.2).toFixed(1)},${cy.toFixed(1)} ${cx.toFixed(1)},${(cy + r * 1.2).toFixed(1)} ${(cx - r * 1.2).toFixed(1)},${cy.toFixed(1)}" fill="${c}"/>`
-    else if (cat === '地下水') g += `<polygon points="${cx.toFixed(1)},${(cy + r * 1.2).toFixed(1)} ${(cx + r).toFixed(1)},${(cy - r * .8).toFixed(1)} ${(cx - r).toFixed(1)},${(cy - r * .8).toFixed(1)}" fill="${c}"/>`
-    else if (cat === '其他') g += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(r * 0.82).toFixed(1)}" fill="#fff" stroke="${c}" stroke-width="1.2"/>`
+    const r = 2.4
+    if (cat === '水位') g += `<rect x="${(cx - r * 0.88).toFixed(1)}" y="${(cy - r * 0.88).toFixed(1)}" width="${(r * 1.76).toFixed(1)}" height="${(r * 1.76).toFixed(1)}" fill="${c}"/>`
+    else if (cat === '降水') g += `<polygon points="${cx.toFixed(1)},${(cy - r * 1.56).toFixed(1)} ${(cx + r * 1.48).toFixed(1)},${(cy + r * 1.21).toFixed(1)} ${(cx - r * 1.48).toFixed(1)},${(cy + r * 1.21).toFixed(1)}" fill="${c}"/>`
+    else if (cat === '水质') g += `<polygon points="${cx.toFixed(1)},${(cy - r * 1.52).toFixed(1)} ${(cx + r * 1.52).toFixed(1)},${cy.toFixed(1)} ${cx.toFixed(1)},${(cy + r * 1.52).toFixed(1)} ${(cx - r * 1.52).toFixed(1)},${cy.toFixed(1)}" fill="${c}"/>`
+    else if (cat === '地下水') g += `<polygon points="${cx.toFixed(1)},${(cy + r * 1.56).toFixed(1)} ${(cx + r * 1.48).toFixed(1)},${(cy - r * 1.21).toFixed(1)} ${(cx - r * 1.48).toFixed(1)},${(cy - r * 1.21).toFixed(1)}" fill="${c}"/>`
+    else if (cat === '其他') g += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(r * 1.05).toFixed(1)}" fill="#fff" stroke="${c}" stroke-width="1.6"/>`
     else g += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r}" fill="${c}"/>`
     if (ex.showName && st.cls === '基本站') {
       g += `<text x="${(cx + 5).toFixed(1)}" y="${(cy + 2.6).toFixed(1)}" font-size="7.4" fill="#17324a" font-family="${FONT}">${xml(st.nm)}</text>`
@@ -1481,11 +1478,11 @@ onBeforeUnmount(() => {
 .gis-legend i { width: 10px; height: 10px; display: inline-block; flex: none; }
 .gis-legend .s-cir { border-radius: 50%; background: #017de4; }
 .gis-legend .s-rec { background: #16b8b0; }
-.gis-legend .s-tri { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 9px solid #26a869; }
-.gis-legend .s-tri2 { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 9px solid #4b6584; }
-.gis-legend .s-dia { background: #7b8cff; transform: rotate(45deg) scale(.82); }
+.gis-legend .s-tri { width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 10.5px solid #26a869; }
+.gis-legend .s-tri2 { width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 10.5px solid #4b6584; }
+.gis-legend .s-dia { background: #7b8cff; transform: rotate(45deg) scale(.98); }
 .gis-legend .s-pen { background: #2b4c8c; clip-path: polygon(50% 0, 100% 38%, 82% 100%, 18% 100%, 0 38%); }
-.gis-legend .s-oth { border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 1.5px #5a6b7d; transform: scale(.85); }
+.gis-legend .s-oth { border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 1.6px #5a6b7d; }
 .gis-legend .gl-foot { margin-top: 5px; font-size: 10.5px; color: #93a4b5; }
 
 .map-north, .map-scale { z-index: 7; }
@@ -1560,9 +1557,6 @@ onBeforeUnmount(() => {
 .tl-year { font-size: 12.5px; color: #5b6b7b; white-space: nowrap; }
 .tl-year b { font-size: 18px; color: #017de4; font-weight: 700; margin-right: 2px; font-variant-numeric: tabular-nums; }
 .tl-range { flex: 1; min-width: 120px; accent-color: #017de4; height: 4px; cursor: pointer; }
-.tl-count { font-size: 12px; color: #8a9aab; white-space: nowrap; }
-.tl-count b { color: #017de4; font-size: 13px; }
-.tl-count b.off { color: #8a94a3; }
 .tl-evo {
   height: 26px;
   padding: 0 10px;
@@ -1685,7 +1679,6 @@ onBeforeUnmount(() => {
 .gs-tb th { background: #fafcfe; color: #7a8fa5; font-weight: 400; white-space: nowrap; width: 96px; }
 .gs-tb.center th, .gs-tb.center td { text-align: center; white-space: nowrap; }
 .gs-tb.center th { width: auto; }
-.gs-note { margin-top: 8px; font-size: 11.5px; color: #93a4b5; line-height: 1.7; }
 
 .gs-flow { display: flex; align-items: center; gap: 6px; }
 .fl-item {

@@ -241,7 +241,6 @@
         <table class="dt-tb">
           <tr><th>GPS 经纬度</th><td>{{ edit.st.lon.toFixed(6) }}, {{ edit.st.lat.toFixed(6) }}</td><th>城建坐标</th><td>{{ edit.st.cx }}, {{ edit.st.cy }}</td></tr>
         </table>
-        <div class="dt-note">站码、经纬度由后台统一维护；本页保存的是属性变更，变更会记入沿革记录。</div>
       </template>
       <template #footer>
         <button class="btn-line" type="button" @click="edit.open = false">取消</button>
@@ -260,7 +259,6 @@
             <span class="his-d">{{ e.desc }}</span>
           </div>
         </div>
-        <div class="dt-note">撤站、站码变更等关键操作仅后台可办，变更留痕不可修改。</div>
       </template>
     </el-drawer>
 
@@ -294,7 +292,6 @@
             <input type="file" accept=".xlsx,.xls,.csv" @change="onImportFile" />
           </label>
         </div>
-        <div class="dt-note">演示环境仅演示导入流程，正式版对接 Excel 解析与后台审核。</div>
       </div>
     </el-dialog>
 
@@ -813,8 +810,6 @@ table.dt .ops .lnk { margin: 0 4px; }
 .mini-tabs span { padding: 3px 12px; font-size: 12px; color: #5b6b7b; cursor: pointer; }
 .mini-tabs span.on { background: #017de4; color: #fff; }
 .edit-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.dt-note { margin-top: 12px; font-size: 11.5px; color: #93a4b5; background: #f7fafd; border: 1px solid #e6eef7; border-radius: 3px; padding: 7px 10px; }
-.dt-note b { color: #5b6b7b; }
 
 /* 变更记录 */
 .his-hd { display: flex; flex-direction: column; gap: 3px; padding-bottom: 10px; border-bottom: 1px solid #eef2f6; margin-bottom: 10px; }

@@ -20,11 +20,13 @@
 import { ref, computed } from 'vue'
 import ShipLedger from './components/ShipLedger.vue'
 import ShipApply from './components/ShipApply.vue'
+import ShipCrew from './components/ShipCrew.vue'
 import ShipStats from './components/ShipStats.vue'
 
 const TABS = [
   { k: 'ledger', n: '船舶台账', c: ShipLedger },
   { k: 'apply', n: '用船申请', c: ShipApply },
+  { k: 'crew', n: '船员管理', c: ShipCrew },
   { k: 'stats', n: '统计分析', c: ShipStats }
 ]
 const cur = ref('ledger')

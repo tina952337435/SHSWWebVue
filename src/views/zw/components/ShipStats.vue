@@ -2,13 +2,12 @@
   <div class="ss">
     <div class="ss-cond">
       <span class="lb">统计年度</span>
-      <span class="year">2026 年</span>
-      <span class="lb">所属中队</span>
+      <span class="year">2025 年</span>
+      <span class="lb">申请部门</span>
       <select v-model="team">
         <option value="">全部</option>
         <option v-for="t in TEAMS" :key="t" :value="t">{{ t }}</option>
       </select>
-      <span class="hint">用船统计为运行管理报告的组成部分，可直接导出归档</span>
       <div class="ss-ops">
         <button class="btn-line" type="button" @click="exportReport">导出运行管理报告（用船）</button>
       </div>
@@ -31,7 +30,7 @@
         <div class="bd" style="padding: 0">
           <table class="dt">
             <thead>
-              <tr><th>序号</th><th>所属中队</th><th>申请数</th><th>航行时长(h)</th><th>完成数</th></tr>
+              <tr><th>序号</th><th>申请部门</th><th>申请数</th><th>航行时长(h)</th><th>完成数</th></tr>
             </thead>
             <tbody>
               <tr v-for="(r, i) in stats.byTeam" :key="r.team">
@@ -63,9 +62,9 @@ import BarChart from '@/components/BarChart.vue'
 import { downloadCsv } from '@/utils/csv'
 
 const { list } = useShipApply()
-const year = 2026
+const year = 2025
 const team = ref('')
-const TEAMS = Array.from(new Set(SHIPS.map((s) => s.team)))
+const TEAMS = Array.from(new Set([...SHIPS.map((s) => s.team), ...list.value.map((a) => a.team)]))
 
 const rows = computed(() => list.value.filter((a) => !team.value || a.team === team.value))
 

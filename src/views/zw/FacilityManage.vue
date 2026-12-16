@@ -139,8 +139,6 @@
             </div>
           </div>
           <div v-else class="dd-empty">暂无更换记录</div>
-
-          <div class="dd-note">设备更换信息由运维系统自动同步，与工单系统联动。</div>
         </div>
 
         <div v-if="det.d.status === '待更换' || det.d.status === '维护中'" class="dev-ft">
@@ -406,5 +404,4 @@ function exportList() {
 .dh-reason { flex: 1; color: #35506a; }
 .dh-by { color: #93a4b5; }
 .dd-empty { color: #93a4b5; font-size: 12.5px; padding: 10px 0; }
-.dd-note { margin-top: 16px; font-size: 11.5px; color: #93a4b5; background: #f7fafd; border: 1px solid #e6eef7; border-radius: 3px; padding: 7px 10px; }
 </style>

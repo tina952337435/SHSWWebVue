@@ -489,8 +489,8 @@ const sideOpen = ref(true)
 const legendOpen = ref(true)
 /** 综合情况折叠状态 */
 const summaryOpen = ref(true)
-/** 右侧三张分类卡片的展开/收起 */
-const cardOpen = reactive({ eco: true, alloc: true, sh: true })
+/** 右侧三张分类卡片的展开/收起（客户最关注上海市重点河道，其余两项默认收起） */
+const cardOpen = reactive({ eco: false, alloc: false, sh: true })
 const view = reactive({ x: 0, y: 0, w: MW, h: MH })
 const vb = computed(() => `${view.x.toFixed(1)} ${view.y.toFixed(1)} ${view.w.toFixed(1)} ${view.h.toFixed(1)}`)
 const scaleK = computed(() => Number((view.w / MW).toFixed(4)))
