@@ -1,107 +1,66 @@
 <template>
   <div class="query">
-    <!-- 一级页签：多年对比 / 单年统计（两个独立视图） -->
-    <div class="q-tabs">
-      <button :class="{ on: mode === 'single' }" @click="mode = 'single'">单年统计</button>
-      <button :class="{ on: mode === 'multi' }" @click="mode = 'multi'">多年对比</button>
+    <!-- 查询条件：选一个年份 → 单年统计；选一个区间 → 多年对比 -->
+    <div class="q-cond">
+      <h3>查询条件</h3>
+      <div class="q-grid">
+        <div class="q-fld">
+          <div class="lb">年份</div>
+          <div class="yr-sel">
+            <select v-model.number="QS.y0" @change="onYearChange">
+              <option v-for="y in RES_YEARS" :key="y" :value="y">{{ y }} 年</option>
+            </select>
+            <span class="arw">至</span>
+            <select v-model.number="QS.y1" @change="onYearChange">
+              <option v-for="y in RES_YEARS" :key="y" :value="y">{{ y }} 年</option>
+            </select>
+          </div>
+          <span class="mode-tag">{{ isSingle ? '单年统计' : `多年对比 · ${years.length} 年` }}</span>
+        </div>
+      </div>
     </div>
 
-    <!-- ============ 多年对比 ============ -->
-    <template v-if="mode === 'multi'">
-      <!-- 查询条件 -->
-      <div class="q-cond">
-        <h3>查询条件</h3>
-        <div class="q-grid">
-          <div class="q-fld">
-            <div class="lb">对比方式</div>
-            <div class="seg">
-              <button type="button" :class="{ on: cmpMode === 'range' }" @click="cmpMode = 'range'">年份区间</button>
-              <button type="button" :class="{ on: cmpMode === 'multi' }" @click="cmpMode = 'multi'">多年对比</button>
-            </div>
-          </div>
-          <div v-if="cmpMode === 'range'" class="q-fld">
-            <div class="lb">年份区间</div>
-            <div class="yr-sel">
-              <select v-model.number="QS.y0" @change="onYearChange">
-                <option v-for="y in RES_YEARS" :key="y" :value="y">{{ y }} 年</option>
-              </select>
-              <span class="arw">至</span>
-              <select v-model.number="QS.y1" @change="onYearChange">
-                <option v-for="y in RES_YEARS" :key="y" :value="y">{{ y }} 年</option>
-              </select>
-            </div>
-          </div>
-          <div v-else class="q-fld">
-            <div class="lb">选择年份</div>
-            <div class="y-chips">
-              <button
-                v-for="y in recentYears" :key="y" type="button"
-                class="y-chip" :class="{ on: pickedYears.includes(y) }"
-                @click="togglePickYear(y)"
-              >{{ y }} 年</button>
-              <div v-if="moreYears.length" class="y-more-wrap">
-                <button
-                  type="button" class="y-more" :class="{ on: moreOpen }" title="更多年份"
-                  @click.stop="moreOpen = !moreOpen"
-                ><i class="y-more-ar"></i></button>
-                <div v-if="moreOpen" class="y-pop" @click.stop>
-                  <div class="y-pop-t">更多年份</div>
-                  <div class="y-pop-list">
-                    <button
-                      v-for="y in moreYearsAsc" :key="y" type="button"
-                      class="y-chip" :class="{ on: pickedYears.includes(y) }"
-                      @click="togglePickYear(y)"
-                    >{{ y }} 年</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 内容：所有指标全量铺开 -->
-      <div class="q-body">
-        <template v-if="multiSections.length">
-          <template v-for="sec in multiSections" :key="sec.key">
-            <div class="bl-sec">{{ sec.title }}</div>
-            <div v-for="(b, bi) in sec.blocks" :key="b.key" class="bl-blk">
-              <div class="bl-h">{{ bi + 1 }}、{{ b.title }}</div>
-              <div class="bl-split">
-                <div class="bl-chart"><BarChart :option="b.option" :height="300" @pick="(p) => onPick(b, p)" /></div>
-                <div class="bl-table">
-                  <div v-html="b.tableHtml"></div>
-                </div>
-              </div>
-            </div>
+    <!-- 左侧目录导航 + 右侧内容 -->
+    <div class="gb-wrap">
+      <nav class="gb-nav">
+        <template v-for="s in navItems" :key="s.id">
+          <a
+            v-if="!s.children"
+            class="gb-item" :class="{ on: activeSec === s.id }"
+            @click="scrollTo(s.id)"
+          >{{ s.n }}</a>
+          <template v-else>
+            <div class="gb-group">{{ s.n }}</div>
+            <a
+              v-for="c in s.children" :key="c.id"
+              class="gb-item sub" :class="{ on: activeSec === c.id }"
+              @click="scrollTo(c.id)"
+            >{{ c.n }}</a>
           </template>
         </template>
-        <div v-else class="empty">所选年份暂无数据</div>
-      </div>
-    </template>
+      </nav>
 
-    <!-- ============ 单年统计 ============ -->
-    <template v-else>
-      <!-- 查询条件 -->
-      <div class="q-cond">
-        <h3>查询条件</h3>
-        <div class="q-grid">
-          <div class="q-fld">
-            <div class="lb">年份</div>
-            <div class="yr-sel">
-              <select v-model.number="singleYear">
-                <option v-for="y in BULLETIN_YEARS" :key="y" :value="y">{{ y }} 年</option>
-              </select>
-            </div>
-          </div>
-        </div>
+      <div class="gb-body" ref="contentEl" @scroll="onContentScroll">
+        <!-- 单年统计 -->
+        <BulletinYear v-if="isSingle" :year="years[0]" />
+        <!-- 多年对比：所有指标全量铺开 -->
+        <template v-else>
+          <template v-if="multiSections.length">
+            <template v-for="sec in multiSections" :key="sec.key">
+              <div class="bl-sec" :data-sec="'sec-' + sec.key">{{ sec.title }}</div>
+              <div v-for="(b, bi) in sec.blocks" :key="b.key" class="bl-blk">
+                <div class="bl-h">{{ bi + 1 }}、{{ b.title }}</div>
+                <div class="bl-split">
+                  <div class="bl-chart"><BarChart :option="b.option" :height="300" @pick="(p) => onPick(b, p)" /></div>
+                  <div class="bl-table"><div v-html="b.tableHtml"></div></div>
+                </div>
+              </div>
+            </template>
+          </template>
+          <div v-else class="empty">所选年份暂无数据</div>
+        </template>
       </div>
-
-      <!-- 内容 -->
-      <div class="q-body bl-body">
-        <BulletinYear :year="singleYear" />
-      </div>
-    </template>
+    </div>
 
     <!-- 慧水模型计算弹窗 -->
     <el-dialog v-model="modelVisible" title="慧水模型计算" width="88%" top="4vh" append-to-body :close-on-click-modal="false">
@@ -165,12 +124,11 @@
 </template>
 
 <script setup>
-import { reactive, ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { reactive, ref, computed, nextTick, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import BarChart from '@/components/BarChart.vue'
 import ModelCalc from './ModelCalc.vue'
 import BulletinYear from './components/BulletinYear.vue'
-import { BULLETIN_YEARS } from '@/data/waterBulletin'
 import { RES } from '@/data/waterResources'
 import { AREA_ADM, AREA_ZONE, KM2_TO_YIM3 } from '@/data/area'
 import { SLP_NAMES, AREA_SLP, SLP_RES } from '@/data/slpResources'
@@ -191,27 +149,8 @@ const ADM_NAMES = ['中心城区', '浦东新区', '闵行区', '宝山区', '�
 const ZONE_NAMES = ['黄浦江区', '杭嘉湖区', '武阳区', '通南及崇明岛诸河']
 
 const RES_YEARS = RES.years
-const QS = reactive({ y0: 2021, y1: 2023 })
-/* 多年对比里「多年对比」方式自选的年份（可多选，至少保留 1 个） */
-const pickedYears = ref([2023, 2022])
-/* 年份倒序（新→旧）：默认展示近 10 年，更早的年份收在「+」悬浮层里 */
-const YEARS_DESC = [...RES_YEARS].sort((a, b) => b - a)
-const RECENT_N = 10
-const recentYears = YEARS_DESC.slice(0, RECENT_N)
-const moreYears = YEARS_DESC.slice(RECENT_N)
-const moreYearsAsc = [...moreYears].reverse()
-const moreOpen = ref(false)
-function onDocClickY(e) {
-  if (!e.target.closest || !e.target.closest('.y-more-wrap')) moreOpen.value = false
-}
-onMounted(() => document.addEventListener('click', onDocClickY))
-onBeforeUnmount(() => document.removeEventListener('click', onDocClickY))
-
-/* 统计方式：单年统计 / 多年对比（默认单年统计） */
-const mode = ref('single')
-const singleYear = ref(BULLETIN_YEARS[0])
-/* 多年对比：年份区间 / 多年对比（自选多个年份） */
-const cmpMode = ref('range')
+/* 默认选中单年（2025），出现单年统计；选一个区间即为多年对比 */
+const QS = reactive({ y0: 2025, y1: 2025 })
 
 const modelVisible = ref(false)
 
@@ -285,31 +224,15 @@ function cell(v, d) { return v != null ? nf(v, d) : '<span class="muted">—</sp
 
 /* ================= 年份选择 ================= */
 const years = computed(() => {
-  if (cmpMode.value === 'multi') {
-    // 自选多个年份：按新 → 旧
-    return RES_YEARS.filter((y) => pickedYears.value.includes(y)).sort((a, b) => b - a)
-  }
   const a = []
   for (let y = QS.y0; y <= QS.y1; y++) if (RES_YEARS.includes(y)) a.push(y)
   return a
 })
+const isSingle = computed(() => years.value.length === 1)
 /** 图表横轴顺序统一按新 → 旧 */
-const chartYears = computed(() => {
-  const ys = years.value
-  return cmpMode.value === 'multi' ? [...ys] : [...ys].reverse()
-})
+const chartYears = computed(() => [...years.value].reverse())
 /** 至少两个年份才叠加多年平均 */
 const showAvg = computed(() => years.value.length > 1)
-
-function togglePickYear(y) {
-  const cur = pickedYears.value
-  if (cur.includes(y)) {
-    if (cur.length <= 1) return // 至少保留一个年份
-    pickedYears.value = cur.filter((x) => x !== y)
-  } else {
-    pickedYears.value = [...cur, y].sort((a, b) => b - a)
-  }
-}
 
 function onYearChange() {
   if (QS.y0 > QS.y1) { const t = QS.y0; QS.y0 = QS.y1; QS.y1 = t }
@@ -324,7 +247,7 @@ function cityVal(c, k) {
   return null
 }
 function dec(m) { return m.k === 'p' || m.k === 'ev' ? 1 : 2 }
-// 某年是否有明细数据（2019/2020 的行政分区是空对象，不能按 truthy 判断）
+// 某年是否有明细数据
 function hasY(src, y) { return !!src[y] && Object.keys(src[y]).length > 0 }
 
 /* ================= 表格 ================= */
@@ -483,7 +406,7 @@ function barOption(xLabels, series) {
   }
 }
 
-// 时间序列型图（全市 / 太湖 / 长江）：柱 = 逐年，线 = 多年平均（两年对比不画均线）
+// 时间序列型图（全市 / 太湖 / 长江）：柱 = 逐年，线 = 多年平均
 function timeBarOption(ys, name, data, withAvg = true) {
   const avgVal = avg(data)
   const series = [{ name, type: 'bar', data, barMaxWidth: 42, itemStyle: { color: '#017de4' } }]
@@ -589,69 +512,123 @@ const multiSections = computed(() => {
     }).filter(Boolean)
   })).filter((s) => s.blocks.length)
 })
+
+/* ================= 目录导航 ================= */
+const SINGLE_NAV = [
+  { id: 'sec-ov', n: '一、概述' },
+  {
+    id: 'sec-water', n: '二、水资源量',
+    children: [
+      { id: 'sec-w1', n: '1 全市平均降水量' },
+      { id: 'sec-w2', n: '2 行政分区降水量' },
+      { id: 'sec-w3', n: '3 水资源分区降水量' },
+      { id: 'sec-w4', n: '4 蒸发量' },
+      { id: 'sec-w5', n: '5 各行政区地表水资源量' },
+      { id: 'sec-w6', n: '6 水资源分区地表水资源量' },
+      { id: 'sec-w7', n: '7 地下水资源量' },
+      { id: 'sec-w8', n: '8 行政区水资源量' },
+      { id: 'sec-w9', n: '9 水资源分区水资源量' }
+    ]
+  },
+  {
+    id: 'sec-transit', n: '三、过境水资源量',
+    children: [
+      { id: 'sec-t1', n: '1 太湖流域来水量' },
+      { id: 'sec-t2', n: '2 长江干流来水量' }
+    ]
+  }
+]
+const MULTI_NAV = [
+  { id: 'sec-p', n: '一、降水量' },
+  { id: 'sec-ev', n: '二、蒸发量' },
+  { id: 'sec-s', n: '三、地表水资源量' },
+  { id: 'sec-g', n: '四、地下水资源量' },
+  { id: 'sec-t', n: '五、本地水资源总量' },
+  { id: 'sec-in', n: '六、过境水资源量' }
+]
+const navItems = computed(() => (isSingle.value ? SINGLE_NAV : MULTI_NAV))
+
+const contentEl = ref(null)
+const activeSec = ref('sec-ov')
+
+function anchorTop(el) {
+  const c = contentEl.value
+  if (!c) return 0
+  return el.getBoundingClientRect().top - c.getBoundingClientRect().top + c.scrollTop
+}
+function onContentScroll() {
+  const c = contentEl.value
+  if (!c) return
+  const top = c.scrollTop + 90
+  let cur = navItems.value[0]?.children?.length
+    ? navItems.value[0].children[0].id
+    : (navItems.value[0]?.id || '')
+  c.querySelectorAll('[data-sec]').forEach((a) => {
+    if (anchorTop(a) <= top) cur = a.getAttribute('data-sec')
+  })
+  activeSec.value = cur
+}
+function scrollTo(id) {
+  const c = contentEl.value
+  if (!c) return
+  const a = c.querySelector(`[data-sec="${id}"]`)
+  if (a) c.scrollTo({ top: anchorTop(a) - 8, behavior: 'smooth' })
+}
+watch(isSingle, () => {
+  nextTick(() => {
+    if (contentEl.value) contentEl.value.scrollTop = 0
+    activeSec.value = navItems.value[0]?.children?.length
+      ? navItems.value[0].children[0].id
+      : (navItems.value[0]?.id || 'sec-ov')
+  })
+})
 </script>
 
 <style scoped>
-/* 条件内分段选择（年份区间 / 两年对比） */
-.seg { display: inline-flex; border: 1px solid #dcdfe6; border-radius: 4px; overflow: hidden; }
-.seg button {
-  height: 28px; padding: 0 15px; border: none; background: #fff; color: #5b6b7b;
-  font-size: 13px; font-family: inherit; cursor: pointer; transition: all .15s;
+/* 模式标签 */
+.mode-tag {
+  flex: none; margin-left: 6px; height: 26px; padding: 0 10px;
+  display: inline-flex; align-items: center;
+  background: #eaf4fe; border: 1px solid #bfe0fb; border-radius: 13px;
+  color: #017de4; font-size: 12px; font-weight: 600; white-space: nowrap;
 }
-.seg button + button { border-left: 1px solid #dcdfe6; }
-.seg button:hover { color: #017de4; }
-.seg button.on { background: #017de4; color: #fff; font-weight: 600; }
 
-/* 多年对比 · 自选年份（可多选，倒序，近 10 年 + 「+」悬浮更多年份） */
-.y-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
-.y-chip {
-  height: 28px; padding: 0 12px; border: 1px solid #dcdfe6; border-radius: 3px;
-  background: #fff; color: #303133; font-size: 13px; font-family: inherit; cursor: pointer;
-  white-space: nowrap; transition: all .15s ease;
+/* 目录导航 + 内容 */
+.gb-wrap { flex: 1; min-height: 0; display: flex; gap: 12px; }
+.gb-nav {
+  flex: none; width: 196px; overflow-y: auto;
+  background: #fff; border: 1px solid var(--bnd); border-radius: 4px;
+  padding: 10px 0;
 }
-.y-chip:hover { border-color: #017de4; color: #017de4; }
-.y-chip.on { background: #017de4; border-color: #017de4; color: #fff; font-weight: 600; }
+.gb-nav::-webkit-scrollbar { width: 6px; }
+.gb-group {
+  padding: 9px 14px 4px; font-size: 12.5px; font-weight: 700; color: #35506a;
+  border-top: 1px dashed #e8edf3; margin-top: 4px;
+}
+.gb-group:first-child { border-top: none; margin-top: 0; }
+.gb-item {
+  display: block; padding: 7px 14px; font-size: 13px; color: #4a5b6d;
+  cursor: pointer; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  border-left: 3px solid transparent; transition: all .15s ease;
+}
+.gb-item:hover { color: #017de4; background: #f5f9ff; }
+.gb-item.sub { padding-left: 26px; font-size: 12.5px; color: #6b7b8c; }
+.gb-item.on { color: #017de4; font-weight: 700; background: #eaf4fe; border-left-color: #017de4; }
 
-.y-more-wrap { position: relative; display: inline-flex; }
-.y-more {
-  width: 34px; height: 28px; padding: 0;
-  display: inline-flex; align-items: center; justify-content: center;
-  border: 1px solid #dcdfe6; border-radius: 3px; background: #fff;
-  cursor: pointer; transition: all .15s ease;
+.gb-body {
+  flex: 1; min-width: 0; overflow-y: auto;
+  background: #fff; border: 1px solid var(--bnd); border-radius: 4px;
+  padding: 12px 14px;
 }
-.y-more:hover, .y-more.on { border-color: #017de4; background: #f0f8ff; }
-/* 双箭头：上下叠两个 V 形 */
-.y-more-ar { position: relative; display: block; width: 10px; height: 9px; }
-.y-more-ar::before, .y-more-ar::after {
-  content: ''; position: absolute; left: 1px; width: 7px; height: 7px;
-  border-right: 1.6px solid #5b6b7b; border-bottom: 1.6px solid #5b6b7b;
-  transform: rotate(45deg); transition: transform .18s ease, top .18s ease, border-color .15s ease;
-}
-.y-more-ar::before { top: 0; }
-.y-more-ar::after { top: 5px; }
-.y-more:hover .y-more-ar::before, .y-more:hover .y-more-ar::after,
-.y-more.on .y-more-ar::before, .y-more.on .y-more-ar::after { border-color: #017de4; }
-.y-more.on .y-more-ar::before { top: 5px; transform: rotate(-135deg); }
-.y-more.on .y-more-ar::after { top: 0; transform: rotate(-135deg); }
-
-.y-pop {
-  position: absolute; top: calc(100% + 7px); right: 0; z-index: 40;
-  padding: 10px 12px 12px;
-  background: #fff; border: 1px solid #d6e4f2; border-radius: 6px;
-  box-shadow: 0 8px 24px rgba(23, 50, 74, .16);
-}
-.y-pop-t { font-size: 12px; color: #8296a8; margin-bottom: 8px; }
-.y-pop-list {
-  display: grid; grid-template-columns: repeat(7, minmax(60px, auto));
-  gap: 7px 8px; max-height: 200px; overflow-y: auto;
-}
-.y-pop-list .y-chip { padding: 0 8px; font-size: 12.5px; }
+.gb-body::-webkit-scrollbar { width: 8px; }
 
 /* 多年对比：与单年统计一致的分节 / 标题 / 表格样式 */
 .bl-sec {
   font-size: 15px; font-weight: 700; color: #017de4;
   padding: 6px 2px 4px; border-bottom: 1px solid #e6eef7; margin-top: 8px;
+  scroll-margin-top: 8px;
 }
+.bl-sec:first-child { margin-top: 0; }
 .bl-blk {
   border: 1px solid #eef0f4; border-radius: 4px; padding: 10px 12px 12px;
   background: #fff; margin-top: 10px;
@@ -680,9 +657,6 @@ const multiSections = computed(() => {
 .bl-table :deep(table.dt tbody tr.sumrow td) { background: #e8f2fc; color: #174a7c; font-weight: 700; }
 .bl-table :deep(table.dt tbody tr:not(.sumrow):nth-child(even) td) { background: #f1f8fd; }
 .bl-table :deep(table.dt thead tr + tr th) { top: auto; }
-
-/* 条件区内嵌在各自页签里，内容区不再紧贴页签，恢复完整边框 */
-.query > .q-body { border-top: 1px solid var(--bnd); border-radius: 4px; }
 
 /* 慧水模型计算按钮 */
 .mc-link {

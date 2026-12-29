@@ -1,7 +1,7 @@
 <template>
   <div class="bl">
     <!-- 一、概述（统计块 / 纯文字 两种展示方式可切换） -->
-    <div class="bl-sec ov-hd">
+    <div class="bl-sec ov-hd" data-sec="sec-ov">
       <span>一、概述</span>
       <div class="ov-seg">
         <button type="button" :class="{ on: ovMode === 'blocks' }" @click="ovMode = 'blocks'">统计</button>
@@ -40,7 +40,7 @@
     <div class="bl-sec">二、水资源量</div>
 
     <!-- 1. 全市平均降水量 -->
-    <div class="bl-blk">
+    <div class="bl-blk" data-sec="sec-w1">
       <div class="bl-h">1、全市平均降水量</div>
       <div class="bl-split">
         <div class="bl-chart"><BarChart :option="monthlyOpt" :height="400" /></div>
@@ -63,7 +63,7 @@
     </div>
 
     <!-- 2. 行政分区降水量 -->
-    <div class="bl-blk">
+    <div class="bl-blk" data-sec="sec-w2">
       <div class="bl-h">2、行政分区降水量</div>
       <div class="bl-split">
         <div class="bl-chart"><BarChart :option="admPrecipOpt" :height="400" /></div>
@@ -102,7 +102,7 @@
     </div>
 
     <!-- 3. 水资源分区降水量 -->
-    <div class="bl-blk">
+    <div class="bl-blk" data-sec="sec-w3">
       <div class="bl-h">3、水资源分区降水量</div>
       <div class="bl-split">
         <div class="bl-chart"><BarChart :option="zonePrecipOpt" :height="290" /></div>
@@ -141,7 +141,7 @@
     </div>
 
     <!-- 4. 蒸发量 -->
-    <div class="bl-blk">
+    <div class="bl-blk" data-sec="sec-w4">
       <div class="bl-h">4、蒸发量</div>
       <div class="ev-stats">
         <div class="ev-card">
@@ -160,7 +160,7 @@
     </div>
 
     <!-- 5. 各行政区地表水资源量 -->
-    <div class="bl-blk">
+    <div class="bl-blk" data-sec="sec-w5">
       <div class="bl-h">5、各行政区地表水资源量</div>
       <div class="bl-split">
         <div class="bl-chart"><BarChart :option="admDepthOpt" :height="400" /></div>
@@ -200,7 +200,7 @@
     </div>
 
     <!-- 6. 水资源分区地表水资源量 -->
-    <div class="bl-blk">
+    <div class="bl-blk" data-sec="sec-w6">
       <div class="bl-h">6、水资源分区地表水资源量</div>
       <div class="bl-split">
         <div class="bl-chart"><BarChart :option="zoneDepthOpt" :height="290" /></div>
@@ -240,7 +240,7 @@
     </div>
 
     <!-- 7. 地下水资源量 -->
-    <div class="bl-blk">
+    <div class="bl-blk" data-sec="sec-w7">
       <div class="bl-h">7、地下水资源量</div>
       <div class="ev-stats">
         <div class="ev-card">
@@ -269,7 +269,7 @@
     </div>
 
     <!-- 8. 行政区水资源量 -->
-    <div class="bl-blk">
+    <div class="bl-blk" data-sec="sec-w8">
       <div class="bl-h">8、行政区水资源量</div>
       <div class="bl-split">
         <div class="bl-chart"><BarChart :option="admWaterOpt" :height="400" /></div>
@@ -303,7 +303,7 @@
     </div>
 
     <!-- 9. 水资源分区水资源量 -->
-    <div class="bl-blk">
+    <div class="bl-blk" data-sec="sec-w9">
       <div class="bl-h">9、水资源分区水资源量</div>
       <div class="bl-split">
         <div class="bl-chart"><BarChart :option="zoneWaterOpt" :height="290" /></div>
@@ -339,7 +339,7 @@
     <!-- 三、过境水资源量 -->
     <div class="bl-sec">三、过境水资源量</div>
 
-    <div class="bl-blk">
+    <div class="bl-blk" data-sec="sec-t1">
       <div class="bl-h">1、太湖流域来水量</div>
       <div class="bl-split">
         <div class="bl-chart"><BarChart :option="thOpt" :height="270" /></div>
@@ -359,7 +359,7 @@
       </div>
     </div>
 
-    <div class="bl-blk">
+    <div class="bl-blk" data-sec="sec-t2">
       <div class="bl-h">2、长江干流来水量</div>
       <div class="bl-split">
         <div class="bl-chart"><BarChart :option="cjOpt" :height="270" /></div>
