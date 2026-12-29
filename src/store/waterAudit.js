@@ -107,6 +107,60 @@ function buildRecords() {
 
 export const records = ref(buildRecords())
 
+/* ============ 审核日志（数据审核 → 审核日志） ============ */
+const AUDIT_LOG_KEY = 'shsw-water-audit-log-v1'
+
+/** 预置日志：从审核记录里确定性挑出一批「修改/忽略」事件 */
+function buildAuditLogs() {
+  const out = []
+  const ops = ['金山区用户', '奉贤区用户', '松江区用户', '青浦区用户', '浦东新区用户', '管理员']
+  const remarks = ['已忽略', '', '']
+  records.value.forEach((r, i) => {
+    const h = hsh(strHash(r.code), i, 17)
+    if (h > 0.12) return
+    const p = AUDIT_PARAMS[Math.floor(hsh(strHash(r.code), i, 19) * AUDIT_PARAMS.length)]
+    const v = r.values[p.k]
+    const ignored = hsh(strHash(r.code), i, 23) < 0.6
+    const after = ignored ? '' : Number((v * (0.6 + hsh(strHash(r.code), i, 29) * 0.8)).toFixed(2))
+    const mo = 12 - Math.floor(hsh(strHash(r.code), i, 31) * 2)
+    const d = 1 + Math.floor(hsh(strHash(r.code), i, 37) * 28)
+    const p2 = (n) => String(n).padStart(2, '0')
+    out.push({
+      id: `L${i}-${r.code}`,
+      code: r.code,
+      nm: r.nm,
+      time: `${r.time}:00`,
+      item: p.n,
+      before: ignored ? '' : String(v),
+      after: ignored ? '' : String(after),
+      by: ops[Math.floor(hsh(strHash(r.code), i, 41) * ops.length)],
+      at: `2025-${p2(mo)}-${p2(d)} ${p2(Math.floor(hsh(strHash(r.code), i, 43) * 24))}:${p2(Math.floor(hsh(strHash(r.code), i, 47) * 60))}:${p2(Math.floor(hsh(strHash(r.code), i, 53) * 60))}`,
+      remark: remarks[Math.floor(hsh(strHash(r.code), i, 59) * remarks.length)]
+    })
+  })
+  return out.slice(0, 24)
+}
+
+export const auditLogs = ref((() => {
+  try {
+    const raw = localStorage.getItem(AUDIT_LOG_KEY)
+    if (raw) {
+      const arr = JSON.parse(raw)
+      if (Array.isArray(arr) && arr.length) return arr
+    }
+  } catch (e) { /* ignore */ }
+  return buildAuditLogs()
+})())
+
+/** 追加一条审核日志 */
+export function addAuditLog(entry) {
+  const d = new Date()
+  const p2 = (n) => String(n).padStart(2, '0')
+  const at = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`
+  auditLogs.value = [{ id: 'L' + Date.now(), by: '管理员', at, remark: '', before: '', after: '', ...entry }, ...auditLogs.value]
+  try { localStorage.setItem(AUDIT_LOG_KEY, JSON.stringify(auditLogs.value.slice(0, 500))) } catch (e) { /* ignore */ }
+}
+
 /** 记录状态：有任一项退回 = 已退回；全部已审 = 已审核；否则未审核 */
 export function statusOf(rec) {
   const list = AUDIT_PARAMS.map((p) => rec.audit[p.k])

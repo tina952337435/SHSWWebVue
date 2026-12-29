@@ -19,3 +19,7 @@ swzzLargeScreenSzhGQ/
 Thumbs.db
 desktop.ini"public/ArcGis/" 
 "public/ArcGis/" 
+
+# === 本地环境变量（含内网 token 等敏感信息，勿提交） ===
+.env.local
+.env.*.local

@@ -1,32 +1,187 @@
 <template>
   <div class="biz">
-    <!-- 区块内容 -->
-    <div ref="formRef" class="biz-form">
-      <div v-for="(sec, si) in SECTIONS" :key="si" class="biz-block">
-        <div :id="'biz-sec-' + si" class="biz-title" @click="toggle(si)">
-          <span class="no">{{ si + 1 }}</span>
-          <span class="tt">{{ sec }}</span>
-          <span class="ico">{{ collapsed[si] ? '+' : '−' }}</span>
+    <div ref="formRef" class="form1">
+      <!-- 1 基础资料 -->
+      <div class="section-block">
+        <div :id="'biz-sec-0'" class="ListTitle" @click="toggle(0)">
+          <span class="ysts-numorder">1</span>基础资料
+          <span class="collapse-icon">{{ collapsed[0] ? '+' : '−' }}</span>
         </div>
-        <div v-show="!collapsed[si]" class="biz-grid">
-          <template v-for="f in fieldsOf(si)" :key="f.k">
-            <div class="k" :class="{ 'k-wide': f.wide }">{{ f.n }}</div>
-            <div class="v" :class="{ 'v-wide': f.wide }">{{ fmt(f.k, d[f.k]) }}</div>
-          </template>
+        <div v-show="!collapsed[0]" class="sec-body">
+          <div class="irow">
+            <div class="ClassName"><span class="k">测站编码：</span><span class="View">{{ d.station_code }}</span></div>
+            <div class="ClassName"><span class="k">级别：</span><span class="View">{{ d.level }}</span></div>
+            <div class="ClassName"><span class="k">设立日期：</span><span class="View">{{ d.establishment_date }}</span></div>
+            <div class="ClassName"><span class="k">站别：</span><span class="View">{{ d.station_type }}</span></div>
+          </div>
+          <div class="irow">
+            <div class="ClassName"><span class="k">所在河流：</span><span class="View">{{ d.river_location }}</span></div>
+            <div class="ClassName"><span class="k">岸别：</span><span class="View">{{ d.bank_side }}</span></div>
+            <div class="ClassName"><span class="k">流域：</span><span class="View">{{ d.basin }}</span></div>
+            <div class="ClassName"><span class="k">水系：</span><span class="View">{{ d.water_system }}</span></div>
+          </div>
+          <div class="irow">
+            <div class="ClassName"><span class="k">流入河流：</span><span class="View">{{ d.inflow_river }}</span></div>
+            <div class="ClassName"><span class="k">测亭面积：</span><span class="View">{{ d.gauge_house_area }}</span></div>
+            <div class="ClassName"><span class="k">站点面积：</span><span class="View">{{ d.land_area }}</span></div>
+            <div class="ClassName"><span class="k">管理房面积：</span><span class="View">{{ d.management_house_area }}</span></div>
+          </div>
+          <div class="irow">
+            <div class="ClassName"><span class="k">观测场面积：</span><span class="View">{{ d.observation_field_area }}</span></div>
+            <div class="ClassName"><span class="k">报汛级别：</span><span class="View">{{ d.flood_report_level }}</span></div>
+            <div class="ClassName"><span class="k">经度(E)：</span><span class="View">{{ d.longitude_e }}</span></div>
+            <div class="ClassName"><span class="k">纬度(N)：</span><span class="View">{{ d.latitude_n }}</span></div>
+          </div>
+          <div class="irow">
+            <div class="ClassName"><span class="k">监测方式：</span><span class="View">{{ d.monitoring_method }}</span></div>
+            <div class="ClassName"><span class="k">数据传输方式：</span><span class="View">{{ d.data_transmission_mode }}</span></div>
+            <div class="ClassName"><span class="k">测站地址：</span><span class="View">{{ d.station_address }}</span></div>
+            <div class="ClassName"><span class="k">管理机构：</span><span class="View">{{ d.management_agency }}</span></div>
+          </div>
+          <div class="irow">
+            <div class="ClassName full"><span class="k">观测项目：</span><span class="View">{{ d.observation_items }}</span></div>
+          </div>
+          <div class="irow">
+            <div class="ClassName full"><span class="k">建设项目：</span><span class="View">{{ d.construction_project }}</span></div>
+          </div>
+          <div class="irow">
+            <div class="ClassName full"><span class="k">水文监测环境保护范围：</span><span class="View">{{ d.hydrological_monitoring_environment_protection_scope }}</span></div>
+          </div>
+          <div class="irow">
+            <div class="ClassName full"><span class="k">测站位置特点：</span><span class="View">{{ d.station_location_characteristics }}</span></div>
+          </div>
+          <div class="irow">
+            <div class="ClassName full"><span class="k">测验河段特征：</span><span class="View">{{ d.measurement_reach_characteristics }}</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2 特征值 -->
+      <div class="section-block">
+        <div :id="'biz-sec-1'" class="ListTitle" @click="toggle(1)">
+          <span class="ysts-numorder">2</span>特征值
+          <span class="collapse-icon">{{ collapsed[1] ? '+' : '−' }}</span>
+        </div>
+        <div v-show="!collapsed[1]" class="sec-body">
+          <div class="irow">
+            <div class="ClassName half"><span class="k">水位编码：</span><span class="View">{{ c.water_level_code }}</span></div>
+            <div class="ClassName half"><span class="k">降蒸编码：</span><span class="View">{{ c.evaporation_code }}</span></div>
+          </div>
+          <div class="irow">
+            <div class="ClassName full"><span class="k">现流量测验方法：</span><span class="View">{{ c.current_flow_measurement_method }}</span></div>
+          </div>
+          <div class="irow">
+            <div class="ClassName half"><span class="k">多年平均径流量：</span><span class="View">{{ c.multi_year_average_annual_runoff }}</span></div>
+            <div class="ClassName half"><span class="k">统计时段：</span><span class="View">{{ c.multi_year_average_annual_runoff_year }}</span></div>
+          </div>
+          <div class="irow">
+            <div class="ClassName half"><span class="k">历史最大年径流量：</span><span class="View">{{ c.historical_max_annual_runoff }}</span></div>
+            <div class="ClassName half"><span class="k">出现年份：</span><span class="View">{{ c.historical_max_annual_runoff_year }}</span></div>
+          </div>
+          <div class="irow">
+            <div class="ClassName half"><span class="k">历史最小年径流量：</span><span class="View">{{ c.historical_min_annual_runoff }}</span></div>
+            <div class="ClassName half"><span class="k">出现年份：</span><span class="View">{{ c.historical_min_annual_runoff_year }}</span></div>
+          </div>
+          <div class="irow">
+            <div class="ClassName half"><span class="k">历史最高水位：</span><span class="View">{{ c.historical_highest_water_level }}</span></div>
+            <div class="ClassName half"><span class="k">出现日期：</span><span class="View">{{ c.historical_highest_water_level_date }}</span></div>
+          </div>
+          <div class="irow">
+            <div class="ClassName half"><span class="k">历史最低水位：</span><span class="View">{{ c.historical_lowest_water_level }}</span></div>
+            <div class="ClassName half"><span class="k">出现日期：</span><span class="View">{{ c.historical_lowest_water_level_date }}</span></div>
+          </div>
+          <div class="irow">
+            <div class="ClassName half"><span class="k">历史最大年降水量：</span><span class="View">{{ c.historical_max_annual_precipitation }}</span></div>
+            <div class="ClassName half"><span class="k">出现年份：</span><span class="View">{{ c.historical_max_annual_precipitation_year }}</span></div>
+          </div>
+          <div class="irow">
+            <div class="ClassName half"><span class="k">多年平均降水量：</span><span class="View">{{ c.multi_year_average_annual_precipitation }}</span></div>
+            <div class="ClassName half"><span class="k">统计时段：</span><span class="View">{{ c.statistical_period_precipitation }}</span></div>
+          </div>
+          <div class="irow">
+            <div class="ClassName half"><span class="k">历史最大年蒸发量：</span><span class="View">{{ c.historical_max_annual_evaporation }}</span></div>
+            <div class="ClassName half"><span class="k">出现年份：</span><span class="View">{{ c.historical_max_annual_evaporation_year }}</span></div>
+          </div>
+          <div class="irow">
+            <div class="ClassName half"><span class="k">多年平均蒸发量：</span><span class="View">{{ c.multi_year_average_annual_evaporation }}</span></div>
+            <div class="ClassName half"><span class="k">统计时段：</span><span class="View">{{ c.statistical_period_evaporation }}</span></div>
+          </div>
+          <div class="irow">
+            <div class="ClassName half"><span class="k">历史最高水温：</span><span class="View">{{ c.historical_highest_water_temperature }}</span></div>
+            <div class="ClassName half"><span class="k">历史最低水温：</span><span class="View">{{ c.historical_lowest_water_temperature }}</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3 主要任务 -->
+      <div class="section-block">
+        <div :id="'biz-sec-2'" class="ListTitle" @click="toggle(2)">
+          <span class="ysts-numorder">3</span>主要任务
+          <span class="collapse-icon">{{ collapsed[2] ? '+' : '−' }}</span>
+        </div>
+        <div v-show="!collapsed[2]" class="sec-body">
+          <div class="irow">
+            <div class="ClassName full"><span class="View text">{{ info.main_task }}</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 功能作用 -->
+      <div class="section-block">
+        <div :id="'biz-sec-3'" class="ListTitle" @click="toggle(3)">
+          <span class="ysts-numorder">4</span>功能作用
+          <span class="collapse-icon">{{ collapsed[3] ? '+' : '−' }}</span>
+        </div>
+        <div v-show="!collapsed[3]" class="sec-body">
+          <div class="irow">
+            <div class="ClassName full"><span class="View text">{{ info.function_role }}</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5 历史沿革 -->
+      <div class="section-block">
+        <div :id="'biz-sec-4'" class="ListTitle" @click="toggle(4)">
+          <span class="ysts-numorder">5</span>历史沿革
+          <span class="collapse-icon">{{ collapsed[4] ? '+' : '−' }}</span>
+        </div>
+        <div v-show="!collapsed[4]" class="sec-body">
+          <table class="hist-tb">
+            <thead>
+              <tr>
+                <th>设立或变动</th>
+                <th>发生年月</th>
+                <th>测站名称</th>
+                <th>站别</th>
+                <th>领导机关</th>
+                <th>说明</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(r, i) in histRows" :key="i">
+                <td>{{ r.event }}</td>
+                <td>{{ r.date }}</td>
+                <td>{{ r.station_name_at_time }}</td>
+                <td>{{ r.station_type }}</td>
+                <td>{{ r.leading_authority }}</td>
+                <td>{{ r.remark || '' }}</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </div>
 
-    <!-- 右侧导航 -->
-    <div class="biz-tabs" :class="{ collapsed: isCollapsed }">
-      <span class="toggle" @click="isCollapsed = !isCollapsed">{{ isCollapsed ? '‹' : '›' }}</span>
+    <!-- 右侧悬浮标签导航 -->
+    <div class="section-tabs-right" :class="{ collapsed: isCollapsed }">
+      <span class="toggle-btn" @click="isCollapsed = !isCollapsed">{{ isCollapsed ? '‹' : '›' }}</span>
       <template v-if="!isCollapsed">
         <span
-          v-for="(tab, index) in SECTIONS"
+          v-for="(tab, index) in tabs"
           :key="index"
           class="tab-item"
           :class="{ active: activeTab === index }"
-          @click="scrollTo(index)"
+          @click="scrollToSection(index)"
         >{{ tab }}</span>
       </template>
     </div>
@@ -35,96 +190,24 @@
 
 <script setup>
 import { ref, computed, inject } from 'vue'
-import { stationByCode } from '@/data/stationNetwork'
+import { stationByCode, hashStr } from '@/data/stationNetwork'
 import { baseInfo } from '@/data/stationProfile'
 
 const props = defineProps({
   stcd: { type: String, default: '' },
   stnm: { type: String, default: '' }
 })
-
 const pStcd = inject('stcd', null)
 const stcd = computed(() => props.stcd || (pStcd && pStcd.value) || '')
 
-const SECTIONS = [
-  '基础资料', '水位流量站特征', '高程信息', '建设标准', '管理单位',
-  '国家基本流量站', '地下水站', '水质站（地表水）', '墒情站', '水文实验站', '专用站'
-]
-
-const FIELD_DEFS = [
-  [
-    { k: 'stcd', n: '测站编码' }, { k: 'stnm', n: '测站名称' },
-    { k: 'bsnm', n: '流域' }, { k: 'rvnm', n: '水系' },
-    { k: 'stcl', n: '测站类别' }, { k: 'st_estb', n: '设站年月' },
-    { k: 'flood_level', n: '报汛报旱等级' }, { k: 'flood_stcd', n: '报汛站码' },
-    { k: 'river_name', n: '河流' }, { k: 'type', n: '测量水体' },
-    { k: 'lgtd', n: '经度(E)' }, { k: 'lttd', n: '纬度(N)' },
-    { k: 'st_type', n: '站类管理' }, { k: 'add_id', n: '行政区划码' },
-    { k: 'base_mode', n: '基本降水量站运行模式' }, { k: 'area', n: '集水面积(km²)' },
-    { k: 'st_is_exp', n: '是否为水文实验站' }, { k: 'env_protect', n: '环境保护范围划定' },
-    { k: 'is_sec', n: '是否是断面' }, { k: 'rfd_stcd', n: '断面所属站测站编码' },
-    { k: 'test_item', n: '测验项目', wide: true },
-    { k: 'address', n: '测站地址', wide: true },
-    { k: 'st_item', n: '测站功能', wide: true }
-  ],
-  [
-    { k: 'flow_type', n: '规划类别' }, { k: 'flow_cap', n: '测流能力' },
-    { k: 'flow_item', n: '功能类别', wide: true }
-  ],
-  [
-    { k: 'gc_datum_name', n: '基面名称' }, { k: 'gc_datum_off', n: '基面（m）' },
-    { k: 'gc_bm_nm', n: '基本水准点' }, { k: 'gc_bm_elevation', n: '基本水准点高程（m）' }
-  ],
-  [
-    { k: 'build_flood_std', n: '防洪标准（重现期年）' }, { k: 'build_flood_meas', n: '测洪标准（重现期年）' }
-  ],
-  [
-    { k: 'manage_attr', n: '管理单位属性' }, { k: 'manage_sw_name', n: '省局名称' },
-    { k: 'manage_sw_brname', n: '分局名称' }, { k: 'manage_sw_team', n: '勘测队名称' },
-    { k: 'staff_num', n: '在站正式职工（人）' }, { k: 'agent_num', n: '委托观测员（人）' }
-  ],
-  [
-    { k: 'country_mode', n: '运行模式' }, { k: 'country_way', n: '流量自动监测方式' }
-  ],
-  [
-    { k: 'stcl_type', n: '分类' }, { k: 'stcl_layer', n: '监测层位' },
-    { k: 'stcl_way', n: '地下水监测方式' }, { k: 'stcl_item', n: '地下水监测项目' }
-  ],
-  [
-    { k: 'sz_is_comb', n: '是否为量质结合站' }, { k: 'sz_way', n: '水质监测方式' }
-  ],
-  [
-    { k: 'soil_way', n: '监测方式类别', wide: true }
-  ],
-  [
-    { k: 'swz_item', n: '实验项目' }, { k: 'swz_goal', n: '实验目的' },
-    { k: 'swz_is_basic', n: '实验站是否兼基本水文站', wide: true }
-  ],
-  [
-    { k: 'zyz_is_auto', n: '是否为自动监测' }, { k: 'zyz_flow_attr', n: '专用流量站建设单位属性' },
-    { k: 'zyz_sw_attr', n: '专用水位站建设单位属性' }, { k: 'zyz_rain_attr', n: '专用降水量站建设单位属性' }
-  ]
-]
-
-const d = computed(() => {
-  const s = stationByCode(stcd.value)
-  return s ? baseInfo(s) : {}
-})
-const fieldsOf = (i) => FIELD_DEFS[i] || []
-
-function fmt(k, v) {
-  if (v == null || v === '') return '—'
-  if (k === 'lgtd' || k === 'lttd') return Number(v).toFixed(6)
-  if (k === 'area') return Number(v).toFixed(1)
-  return v
-}
-
+const tabs = ['基础资料', '特征值', '主要任务', '功能作用', '历史沿革']
 const activeTab = ref(0)
 const isCollapsed = ref(false)
+const collapsed = ref([false, false, false, false, false])
 const formRef = ref(null)
-const collapsed = ref(Array(SECTIONS.length).fill(false))
-const toggle = (i) => { collapsed.value[i] = !collapsed.value[i] }
-const scrollTo = (i) => {
+
+function toggle(i) { collapsed.value[i] = !collapsed.value[i] }
+function scrollToSection(i) {
   activeTab.value = i
   const el = document.getElementById('biz-sec-' + i)
   const form = formRef.value
@@ -133,113 +216,213 @@ const scrollTo = (i) => {
     form.scrollTo({ top: top - 2, behavior: 'smooth' })
   }
 }
+
+const info = computed(() => {
+  const s = stationByCode(stcd.value)
+  return s ? baseInfo(s) : {}
+})
+
+function fmtCoord(v) {
+  const n = Math.abs(Number(v))
+  if (!isFinite(n)) return '—'
+  const d = Math.floor(n)
+  const mf = (n - d) * 60
+  const m = Math.floor(mf)
+  const sec = ((mf - m) * 60).toFixed(1)
+  return `${d}° ${m}′ ${sec}″`
+}
+
+/* 基础资料 */
+const d = computed(() => {
+  const b = info.value
+  const s = stationByCode(stcd.value) || {}
+  return {
+    station_code: b.stcd || s.code || '—',
+    level: b.station_grade || '一般水文测站',
+    establishment_date: b.st_estb || `${s.year || ''}`,
+    station_type: b.stcl || s.cat || '—',
+    river_location: b.river_name || s.riv || '—',
+    bank_side: b.bank || '—',
+    basin: b.bsnm === '太湖流域' ? '太湖' : (b.bsnm || '太湖'),
+    water_system: b.rvnm || s.system || '—',
+    inflow_river: '长江',
+    gauge_house_area: b.pavilion_area || '—',
+    land_area: b.land_area || '—',
+    management_house_area: b.house_area || '—',
+    observation_field_area: b.obs_field_area || '—',
+    flood_report_level: b.flood_level || '—',
+    longitude_e: fmtCoord(s.lon),
+    latitude_n: fmtCoord(s.lat),
+    monitoring_method: b.base_mode || '自动监测',
+    data_transmission_mode: b.data_way || '4G',
+    station_address: b.address || '—',
+    management_agency: b.manage_sw_brname || b.unit || s.unit || '—',
+    observation_items: b.test_item || (s.elems || []).join('、') || '—',
+    construction_project: b.project_name || '—',
+    hydrological_monitoring_environment_protection_scope: b.env_desc || '—',
+    station_location_characteristics: b.pos_feature || '—',
+    measurement_reach_characteristics: b.river_feature || '—'
+  }
+})
+
+/* 特征值 */
+const c = computed(() => {
+  const s = stationByCode(stcd.value) || {}
+  const b = info.value
+  const h = hashStr((s.code || '') + 'cv')
+  return {
+    water_level_code: b.wl_code || s.code || '—',
+    evaporation_code: b.rain_code || '—',
+    current_flow_measurement_method: b.multi_flow_method || 'H-ADCP',
+    multi_year_average_annual_runoff: `${60 + (h % 160)} 亿 m³`,
+    multi_year_average_annual_runoff_year: '2007-2023年',
+    historical_max_annual_runoff: `${200 + (h % 90)} 亿 m³`,
+    historical_max_annual_runoff_year: `${2014 + (h % 10)} 年`,
+    historical_min_annual_runoff: `${40 + (h % 50)} 亿 m³`,
+    historical_min_annual_runoff_year: `${1990 + (h % 12)} 年`,
+    historical_highest_water_level: `${(4 + (h % 20) / 10).toFixed(2)}m`,
+    historical_highest_water_level_date: '2021.7.26',
+    historical_lowest_water_level: `${(0.8 + (h % 6) / 10).toFixed(2)}m`,
+    historical_lowest_water_level_date: '1996.1.5',
+    historical_max_annual_precipitation: `${1600 + (h % 300)}.0mm`,
+    historical_max_annual_precipitation_year: '1999 年',
+    multi_year_average_annual_precipitation: `${1100 + (h % 180)}.1mm`,
+    statistical_period_precipitation: '1990-2023 年',
+    historical_max_annual_evaporation: `${880 + (h % 90)}.7mm`,
+    historical_max_annual_evaporation_year: '2013 年',
+    multi_year_average_annual_evaporation: `${780 + (h % 80)}.7mm`,
+    statistical_period_evaporation: '2006-2023 年',
+    historical_highest_water_temperature: `${(33 + (h % 3)).toFixed(1)}℃`,
+    historical_lowest_water_temperature: `${(1.5 + (h % 4)).toFixed(1)}℃`
+  }
+})
+
+/* 历史沿革 */
+const histRows = computed(() => {
+  const s = stationByCode(stcd.value)
+  if (!s) return []
+  const h = hashStr(s.code + 'hist')
+  const rows = [{
+    event: '设立',
+    date: `${s.year}.${1 + (h % 12)}`,
+    station_name_at_time: s.nm,
+    station_type: s.cat,
+    leading_authority: s.unit,
+    remark: ''
+  }]
+  if (h % 2 === 0) {
+    rows.push({
+      event: '更改站名',
+      date: `${s.year + 6}.1`,
+      station_name_at_time: s.nm,
+      station_type: s.cat,
+      leading_authority: s.unit,
+      remark: ''
+    })
+  }
+  return rows
+})
 </script>
 
 <style scoped>
 .biz { position: relative; height: 100%; display: flex; gap: 10px; overflow: hidden; }
+.form1 { flex: 1; min-width: 0; height: 100%; overflow-y: auto; padding: 2px 40px 18px 4px; box-sizing: border-box; }
 
-.biz-form { flex: 1; min-width: 0; height: 100%; overflow-y: auto; padding: 2px 4px 18px 2px; }
-
-.biz-block {
-  margin-bottom: 8px;
-  border: 1px solid #e6edf5;
-  border-radius: 4px;
-  background: #fff;
-  overflow: hidden;
-}
-
-.biz-title {
+.section-block { margin-bottom: 10px; }
+.ListTitle {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px;
+  padding: 8px 10px;
   font-size: 14px;
   font-weight: 700;
   color: #245c85;
   cursor: pointer;
-  background: #f7fafd;
-  border-bottom: 1px solid #eef2f6;
+  background: #f2f7fd;
+  border: 1px solid #e2edf8;
+  border-radius: 4px;
   user-select: none;
 }
-.biz-title .no {
-  width: 20px;
-  height: 20px;
+.ysts-numorder {
+  width: 22px;
+  height: 22px;
   flex: none;
   border-radius: 50%;
   background: #017de4;
   color: #fff;
-  font-size: 11px;
-  line-height: 20px;
+  font-size: 12px;
+  line-height: 22px;
   text-align: center;
 }
-.biz-title .tt { flex: 1; }
-.biz-title .ico { color: #8a9aab; font-size: 15px; font-weight: 400; }
+.collapse-icon { margin-left: auto; font-size: 15px; font-weight: 700; color: #7a8fa5; }
 
-/* 四列网格：标签、值、标签、值，保证上下行对齐 */
-.biz-grid {
-  display: grid;
-  grid-template-columns: 132px minmax(0, 1fr) 132px minmax(0, 1fr);
-  padding: 8px 14px 12px;
-  column-gap: 10px;
+.sec-body { padding: 8px 4px 2px; }
+.irow { display: flex; gap: 10px; margin-bottom: 6px; }
+.ClassName {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  background: #f7fafd;
+  border: 1px solid #e9f0f7;
+  border-radius: 3px;
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  box-sizing: border-box;
 }
-.biz-grid .k {
-  padding: 5px 0;
-  font-size: 12.5px;
-  color: #7a8fa5;
-  line-height: 1.6;
-  border-bottom: 1px dashed #f2f5f9;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.biz-grid .v {
-  padding: 5px 0;
-  font-size: 12.5px;
-  color: #17324a;
-  font-weight: 600;
-  line-height: 1.6;
-  border-bottom: 1px dashed #f2f5f9;
-  word-break: break-all;
-}
-.biz-grid .k-wide { grid-column: 1 / 2; }
-.biz-grid .v-wide { grid-column: 2 / 5; }
+.ClassName.half { flex: 0 0 calc(50% - 5px); }
+.ClassName.full { flex: 1 1 100%; }
+.ClassName .k { flex: none; color: #7a8fa5; }
+.ClassName .View { color: #17324a; font-weight: 700; word-break: break-all; margin-left: 2px; }
+.ClassName .View.text { color: #35506a; font-weight: 500; margin-left: 0; line-height: 1.75; }
 
-/* 右侧导航 */
-.biz-tabs {
-  flex: none;
-  width: 104px;
-  align-self: flex-start;
-  margin-top: 2px;
+.hist-tb { width: 100%; border-collapse: collapse; font-size: 13px; }
+.hist-tb th, .hist-tb td { border: 1px solid #e6edf5; padding: 8px 6px; text-align: center; }
+.hist-tb th { background: #eef5fc; color: #35506a; font-weight: 600; white-space: nowrap; }
+.hist-tb td { color: #35506a; }
+
+/* 右侧悬浮标签导航 */
+.section-tabs-right {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
   display: flex;
   flex-direction: column;
-  background: #fff;
-  border: 1px solid #e6edf5;
-  border-radius: 4px;
+  z-index: 10;
+  border: 1px solid #cfe0f2;
+  border-radius: 5px 0 0 5px;
+  border-right: none;
   overflow: hidden;
+  background: #fff;
+  box-shadow: -1px 2px 8px rgba(20, 50, 80, .08);
 }
-.biz-tabs.collapsed { width: 24px; }
-.biz-tabs .toggle {
-  height: 24px;
+.section-tabs-right.collapsed { width: 26px; }
+.toggle-btn {
+  height: 26px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   color: #017de4;
-  font-size: 13px;
-  border-bottom: 1px solid #eef2f6;
+  font-size: 14px;
+  background: #f2f7fd;
+  border-bottom: 1px solid #e2edf8;
 }
-.biz-tabs .toggle:hover { background: #eef6fe; }
-.biz-tabs.collapsed .toggle { border-bottom: none; }
-.biz-tabs .tab-item {
-  padding: 7px 6px;
+.toggle-btn:hover { background: #e4f1fe; }
+.tab-item {
+  padding: 9px 10px;
   cursor: pointer;
   color: #5b6b7b;
-  font-size: 11.5px;
-  line-height: 1.4;
+  font-size: 12.5px;
   text-align: center;
-  border-bottom: 1px solid #f2f5f9;
+  white-space: nowrap;
+  border-bottom: 1px solid #eef2f6;
+  transition: background .12s, color .12s;
 }
-.biz-tabs .tab-item:last-child { border-bottom: none; }
-.biz-tabs .tab-item:hover { color: #017de4; background: #f5f9fe; }
-.biz-tabs .tab-item.active { color: #fff; background: #017de4; }
+.tab-item:last-child { border-bottom: none; }
+.tab-item:hover { color: #017de4; background: #f5f9ff; }
+.tab-item.active { color: #017de4; background: #eaf4fe; font-weight: 700; }
 </style>

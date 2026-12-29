@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__claude-vscode__getDiagnostics",
+      "mcp__vscode__getDiagnostics",
+      "Bash(tasklist *)",
+      "Bash(where *)",
+      "Bash(antiword *)",
+      "Edit",
+      "Write",
+      "Read",
+      "Bash(python - *)",
+      "Bash(python -c *)",
+      "Bash(python /c/Users/Administrator/AppData/Local/Temp/claude/*)",
+      "Bash(node /c/Users/Administrator/AppData/Local/Temp/claude/*)",
+      "Bash(\"/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe\" *)",
+      "Bash(npm run build)",
+      "Bash(npm run build *)",
+      "Bash(npm run dev *)",
+      "Bash(curl -s *)",
+      "Bash(curl -s -o /dev/null *)",
+      "Bash(taskkill //PID *)"
+    ],
+    "defaultMode": "acceptEdits"
+  }
+}

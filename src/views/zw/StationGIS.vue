@@ -22,6 +22,7 @@
         <image
           v-for="t in tiles"
           :key="t.k"
+          v-memo="[t.k, t.url, t.x, t.y, t.w, t.h]"
           :href="t.url"
           :x="t.x"
           :y="t.y"
@@ -32,16 +33,56 @@
           @error="onTileError"
         />
 
-        <!-- 水利片区（slp2000.json，城建坐标） -->
+        <!-- 水利片区（slp2000.json，城建坐标）；按水利片区维度时强化显示 -->
         <g v-if="showSlp">
           <path
             v-for="(d, name) in slpPath"
             :key="name"
             :d="d"
-            fill="rgba(1,125,228,.04)"
+            :fill="dim === 'slp' ? 'rgba(1,125,228,.09)' : 'rgba(1,125,228,.04)'"
             fill-rule="evenodd"
-            stroke="rgba(1,125,228,.30)"
-            stroke-width="1"
+            :stroke="dim === 'slp' ? 'rgba(1,125,228,.70)' : 'rgba(1,125,228,.30)'"
+            :stroke-width="dim === 'slp' ? 1.4 : 1"
+            stroke-linejoin="round"
+            vector-effect="non-scaling-stroke"
+          />
+        </g>
+
+        <!-- 三线一面布局分类：选中某一类时画出对应线/面 -->
+        <g v-if="filters.layout === '省市边界' && layoutRegions.boundaryPaths.length">
+          <path
+            v-for="(d, i) in layoutRegions.boundaryPaths"
+            :key="'lb-' + i"
+            :d="d"
+            fill="none"
+            stroke="#2b4c8c"
+            stroke-width="2.6"
+            stroke-dasharray="8 5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            vector-effect="non-scaling-stroke"
+          />
+        </g>
+        <g v-else-if="filters.layout === '黄浦江干流及两翼' && layoutRegions.huangpuPaths.length">
+          <path
+            v-for="(d, i) in layoutRegions.huangpuPaths"
+            :key="'lh-' + i"
+            :d="d"
+            fill="rgba(22,184,176,.22)"
+            stroke="#16b8b0"
+            stroke-width="4"
+            stroke-linejoin="round"
+            vector-effect="non-scaling-stroke"
+          />
+        </g>
+        <g v-else-if="filters.layout === '沿江沿海' && layoutRegions.coastPaths.length">
+          <path
+            v-for="(d, i) in layoutRegions.coastPaths"
+            :key="'lc-' + i"
+            :d="d"
+            fill="rgba(1,125,228,.07)"
+            stroke="#017de4"
+            stroke-width="3"
             stroke-linejoin="round"
             vector-effect="non-scaling-stroke"
           />
@@ -89,10 +130,11 @@
         </g>
 
         <!-- 全市视野：行政区气泡（沿革时也强制显示单站，不显示气泡） -->
-        <g v-if="!zoomed && !evoMode">
+        <g v-if="!zoomed && !evoMode && !filters.layout">
           <g
             v-for="c in clusters"
             :key="c.name"
+            v-memo="[c.name, c.n, c.x, c.y, c.r, view.w <= MW * 0.55]"
             :transform="`translate(${c.x.toFixed(1)} ${c.y.toFixed(1)})`"
             style="cursor: pointer"
             @click.stop="zoomToDist(c.name)"
@@ -120,10 +162,11 @@
         </g>
 
         <!-- 单站（沿革模式下也强制显示单站） -->
-        <g v-if="zoomed || evoMode">
+        <g v-if="zoomed || evoMode || filters.layout">
           <g
             v-for="(d, i) in dots"
             :key="d.st.code"
+            v-memo="[d.st.code, d.x, d.y, d.r, d.st.status, d.label, showLabels, popCode === d.st.code, d.w, uK]"
             :transform="`translate(${d.x.toFixed(1)} ${d.y.toFixed(1)})`"
             style="cursor: pointer"
             @mouseenter="showTip(d.st, $event)"
@@ -141,29 +184,27 @@
               pointer-events="none"
             />
 
-            <!-- 水文站：圆 -->
-            <circle
+            <!-- 水文站：实心倒三角（SL/T 460-2020 表 E.1） -->
+            <polygon
               v-if="catOf(d.st) === '水文'"
-              :r="d.r * uK"
+              :points="triDown(d.r)"
               :fill="d.st.status === '在线' ? CAT_COLORS['水文'] : '#909399'"
               stroke="#fff"
               :stroke-width="1.1 * uK"
             />
-            <!-- 水位站：方 -->
-            <rect
-              v-else-if="catOf(d.st) === '水位'"
-              :x="-d.r * 0.88 * uK"
-              :y="-d.r * 0.88 * uK"
-              :width="(d.r * 1.76) * uK"
-              :height="(d.r * 1.76) * uK"
-              :fill="d.st.status === '在线' ? CAT_COLORS['水位'] : '#909399'"
-              stroke="#fff"
-              :stroke-width="1.1 * uK"
-            />
-            <!-- 降水站：三角 -->
+            <!-- 水位站：空心倒三角 -->
             <polygon
+              v-else-if="catOf(d.st) === '水位'"
+              :points="triDown(d.r)"
+              fill="#fff"
+              :stroke="d.st.status === '在线' ? CAT_COLORS['水位'] : '#909399'"
+              :stroke-width="1.7 * uK"
+              stroke-linejoin="round"
+            />
+            <!-- 降水站：实心圆 -->
+            <circle
               v-else-if="catOf(d.st) === '降水'"
-              :points="tri(d.r)"
+              :r="d.r * uK"
               :fill="d.st.status === '在线' ? CAT_COLORS['降水'] : '#909399'"
               stroke="#fff"
               :stroke-width="1.1 * uK"
@@ -176,14 +217,22 @@
               stroke="#fff"
               :stroke-width="1.1 * uK"
             />
-            <!-- 地下水站：倒三角 -->
-            <polygon
-              v-else-if="catOf(d.st) === '地下水'"
-              :points="triDown(d.r)"
-              :fill="d.st.status === '在线' ? CAT_COLORS['地下水'] : '#909399'"
-              stroke="#fff"
-              :stroke-width="1.1 * uK"
-            />
+            <!-- 地下水站：方框带点（地下水监测井） -->
+            <g v-else-if="catOf(d.st) === '地下水'">
+              <rect
+                :x="-d.r * 0.78 * uK"
+                :y="-d.r * 0.78 * uK"
+                :width="(d.r * 1.56) * uK"
+                :height="(d.r * 1.56) * uK"
+                fill="#fff"
+                :stroke="d.st.status === '在线' ? CAT_COLORS['地下水'] : '#909399'"
+                :stroke-width="1.8 * uK"
+              />
+              <circle
+                :r="d.r * 0.3 * uK"
+                :fill="d.st.status === '在线' ? CAT_COLORS['地下水'] : '#909399'"
+              />
+            </g>
             <!-- 其他站：空心圆（避免和离线灰点混淆） -->
             <circle
               v-else
@@ -234,12 +283,12 @@
       <!-- 图例（沿革模式下隐藏，让位给站网密度图） -->
       <div v-if="!evoMode" class="gis-legend" @click.stop>
         <div class="gl-hd">图例</div>
-        <div class="gl-row"><i class="s-cir"></i>水文站</div>
-        <div class="gl-row"><i class="s-rec"></i>水位站</div>
-        <div class="gl-row"><i class="s-tri"></i>降水站</div>
-        <div class="gl-row"><i class="s-dia"></i>水质站</div>
-        <div class="gl-row"><i class="s-tri2"></i>地下水站</div>
-        <div class="gl-row"><i class="s-oth"></i>其他站</div>
+        <div class="gl-row"><svg width="13" height="13" viewBox="0 0 12 12"><polygon points="6,10.6 1.1,2.2 10.9,2.2" fill="#017de4"/></svg>水文站</div>
+        <div class="gl-row"><svg width="13" height="13" viewBox="0 0 12 12"><polygon points="6,10.6 1.1,2.2 10.9,2.2" fill="#fff" stroke="#16b8b0" stroke-width="1.7"/></svg>水位站</div>
+        <div class="gl-row"><svg width="13" height="13" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.6" fill="#26a869"/></svg>降水站</div>
+        <div class="gl-row"><svg width="13" height="13" viewBox="0 0 12 12"><polygon points="6,1 11,6 6,11 1,6" fill="#7b8cff"/></svg>水质站</div>
+        <div class="gl-row"><svg width="13" height="13" viewBox="0 0 12 12"><rect x="1.6" y="1.6" width="8.8" height="8.8" fill="#fff" stroke="#4b6584" stroke-width="1.7"/><circle cx="6" cy="6" r="1.5" fill="#4b6584"/></svg>地下水站</div>
+        <div class="gl-row"><svg width="13" height="13" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.4" fill="#fff" stroke="#5a6b7d" stroke-width="1.7"/></svg>其他站</div>
       </div>
 
       <div class="map-north" title="正北"><i></i><span>N</span></div>
@@ -265,122 +314,8 @@
         {{ tip.st.unit }}
       </div>
 
-      <!-- 点击站点：可视化测站弹窗 -->
-      <div v-if="pop.open && popSt" class="pop-mask" @click.self="closePop">
-        <div class="pop">
-          <div class="pop-hd">
-            <div class="pop-title"><b>{{ popSt.nm }}</b></div>
-            <button class="pop-x" type="button" title="关闭" @click="closePop">×</button>
-          </div>
-
-          <div class="pop-tabs">
-            <span v-for="t in PANEL_TABS" :key="t.k" :class="{ on: pop.tab === t.k }" @click="pop.tab = t.k">{{ t.n }}</span>
-          </div>
-
-          <div class="pop-body">
-            <!-- 基础信息（专业详表，来自单站组件） -->
-            <div v-if="pop.tab === 'base'" class="pop-comp">
-              <BasicInformation :stcd="popSt.code" :stnm="popSt.nm" />
-            </div>
-
-            <!-- 测站示意图（水位仿真） -->
-            <div v-else-if="pop.tab === 'syt'" class="pop-comp">
-              <StationSketch :stcd="popSt.code" :stnm="popSt.nm" />
-            </div>
-
-            <!-- 横断面 -->
-            <div v-else-if="pop.tab === 'hdm'" class="pop-comp">
-              <HengDuanSWZ :stcd="popSt.code" :stnm="popSt.nm" />
-            </div>
-
-            <!-- 纵断面 -->
-            <div v-else-if="pop.tab === 'zdm'" class="pop-comp">
-              <ZongDuanMianSWZ :stcd="popSt.code" :stnm="popSt.nm" />
-            </div>
-
-            <!-- 实时工况 -->
-            <div v-else-if="pop.tab === 'live'" class="pop-comp pop-scroll">
-              <div class="gs-cards">
-                <div class="gc">
-                  <div class="k">当前水位</div>
-                  <div class="v">{{ popSt.wrz != null ? popSt.wrz.toFixed(2) : '—' }}<small>m</small></div>
-                </div>
-                <div class="gc">
-                  <div class="k">当前流速</div>
-                  <div class="v">{{ popSt.q != null ? popSt.q.toFixed(2) : '—' }}<small>m³/s</small></div>
-                </div>
-                <div class="gc">
-                  <div class="k">时段雨量</div>
-                  <div class="v">{{ popSt.rain != null ? popSt.rain.toFixed(1) : '—' }}<small>mm</small></div>
-                </div>
-              </div>
-              <div class="gs-sec">{{ liveLabel }}（近 24 小时）</div>
-              <BarChart :option="liveOption" :height="190" />
-              <div class="gs-sec">设备在线状态</div>
-              <div class="dev-list">
-                <div v-for="d in devs" :key="d.devCode" class="dev-row">
-                  <span class="dev-n">{{ d.n }}</span>
-                  <span class="dev-m">{{ d.m }}</span>
-                  <span class="dev-s" :class="d.status === '正常' ? 'ok' : 'warn'">{{ d.status }}</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- 视频监控 -->
-            <div v-else-if="pop.tab === 'video'" class="pop-comp pop-scroll">
-              <div class="vid-grid">
-                <div v-for="v in VIDEOS" :key="v" class="vid" @click="videoTip">
-                  <div class="vid-cam">实时视频</div>
-                  <div class="vid-nm">{{ popSt.nm }} · {{ v }}</div>
-                  <div class="vid-tm">{{ nowText }}</div>
-                </div>
-              </div>
-            </div>
-
-            <!-- 特征值 -->
-            <div v-else-if="pop.tab === 'feat'" class="pop-comp pop-scroll">
-              <div class="gs-cards">
-                <div class="gc"><div class="k">历史最高水位</div><div class="v">{{ ext.zMax.v.toFixed(2) }}<small>m</small></div><div class="d">{{ ext.zMax.tm }}</div></div>
-                <div class="gc"><div class="k">历史最大流速</div><div class="v">{{ ext.qMax.v.toFixed(1) }}<small>m³/s</small></div><div class="d">{{ ext.qMax.tm }}</div></div>
-                <div class="gc"><div class="k">历史最低水位</div><div class="v">{{ ext.zMin.v.toFixed(2) }}<small>m</small></div><div class="d">{{ ext.zMin.tm }}</div></div>
-              </div>
-              <div class="gs-sec">近 5 年特征值</div>
-              <table class="gs-tb center">
-                <thead><tr><th>年份</th><th>最高水位(m)</th><th>最低水位(m)</th><th>最大流速(m³/s)</th></tr></thead>
-                <tbody>
-                  <tr v-for="r in featRows" :key="r.year">
-                    <td>{{ r.year }}</td><td>{{ r.zMax.toFixed(2) }}</td><td>{{ r.zMin.toFixed(2) }}</td><td>{{ r.qMax.toFixed(1) }}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            <!-- 设备与巡检 -->
-            <div v-else class="pop-comp pop-scroll">
-              <div class="gs-sec">设备台账</div>
-              <table class="gs-tb center">
-                <thead><tr><th>设备码</th><th>名称</th><th>型号</th><th>安装日期</th><th>状态</th></tr></thead>
-                <tbody>
-                  <tr v-for="d in devs" :key="d.devCode">
-                    <td>{{ d.devCode }}</td><td>{{ d.n }}</td><td>{{ d.m }}</td><td>{{ d.install }}</td>
-                    <td><span class="dev-s" :class="d.status === '正常' ? 'ok' : 'warn'">{{ d.status }}</span></td>
-                  </tr>
-                </tbody>
-              </table>
-              <div class="gs-sec">最近巡检记录</div>
-              <table class="gs-tb center">
-                <thead><tr><th>巡检单号</th><th>日期</th><th>巡检人</th><th>结果</th></tr></thead>
-                <tbody>
-                  <tr v-for="r in insps" :key="r.id">
-                    <td>{{ r.id }}</td><td>{{ r.tm }}</td><td>{{ r.man }}</td>
-                    <td><span class="dev-s" :class="r.result === '正常' ? 'ok' : 'warn'">{{ r.result }}</span></td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </div>
+      <!-- 点击站点：可视化测站弹窗（与水文一张图共用） -->
+      <StationDetailPopup :open="pop.open" :st="popSt" @close="closePop" />
 
       <button
         class="side-tab"
@@ -418,11 +353,23 @@
       </div>
     </div>
 
+    <!-- 地图标题（播放沿革时带上年份） -->
+    <div class="map-title">{{ evoMode ? `${year} 年上海市水文站网布局图` : '上海市水文站网布局图' }}</div>
+
     <!-- ============ 右侧测站明细 ============ -->
     <aside v-show="panelOpen" class="gis-side">
       <div class="side-hd">
         <b>测站明细</b>
-        <span class="cnt">共 {{ filtered.length }} 站</span>
+        <span class="hd-ops"><ExportButton @export="exportList" /></span>
+      </div>
+      <div class="side-overview">
+        <div class="so-hd">
+          <span class="so-ico">◈</span>
+          <span class="so-t">综合情况</span>
+        </div>
+        <div class="so-txt">
+          {{ overview.scope }}现有水文监测站(点)<b>{{ overview.total }}</b>处，其中国家基本水文测站<b>{{ overview.basic }}</b>处(含国家重要水文站<b>{{ overview.important }}</b>处)，地表水国家重点水质站<b>{{ overview.wq }}</b>处，国家地下水监测站<b>{{ overview.gw }}</b>处，基本形成“三线一面”站网布局和现代化监测体系。
+        </div>
       </div>
 
       <div class="side-filters">
@@ -433,40 +380,66 @@
             <span :class="{ on: dim === 'slp' }" @click="setDim('slp')">水利片区</span>
           </div>
           <span class="fr" @click="resetFilters">重置</span>
+          <span class="fr fold" @click="filterOpen = !filterOpen">{{ filterOpen ? '收起 ▴' : '展开 ▾' }}</span>
         </div>
 
+        <div v-show="filterOpen" class="filter-body">
         <div class="f-row">
           <span class="f-lb">{{ dim === 'dist' ? '行政区' : '水利片区' }}</span>
           <div class="f-opts">
-            <span class="opt all" :class="{ on: !filters[dim] }" @click="filters[dim] = ''">全部</span>
+            <span class="opt all" :class="{ on: !filters[dim].length }" @click="filters[dim] = []">全部</span>
             <span
               v-for="o in (dim === 'dist' ? DISTRICTS : ALL_SLPS)"
               :key="o"
               class="opt"
-              :class="{ on: filters[dim] === o }"
-              @click="filters[dim] = o"
+              :class="{ on: filters[dim].includes(o) }"
+              @click="toggleFilter(dim, o)"
             >{{ o }}</span>
+          </div>
+        </div>
+
+        <div class="f-row">
+          <span class="f-lb">管理单位</span>
+          <div class="f-opts">
+            <span class="opt all" :class="{ on: !filters.unit.length }" @click="filters.unit = []">全部</span>
+            <span
+              v-for="u in UNIT_OPTIONS"
+              :key="u"
+              class="opt"
+              :class="{ on: filters.unit.includes(u) }"
+              @click="toggleFilter('unit', u)"
+            >{{ u }}</span>
+          </div>
+        </div>
+
+        <div class="f-row">
+          <span class="f-lb">布局分类</span>
+          <div class="f-opts">
+            <span class="opt all" :class="{ on: !filters.layout }" @click="filters.layout = ''">全部</span>
+            <span
+              v-for="l in LAYOUT_CLASSES"
+              :key="l"
+              class="opt"
+              :class="{ on: filters.layout === l }"
+              @click="filters.layout = filters.layout === l ? '' : l"
+            >{{ l }}</span>
           </div>
         </div>
 
         <div v-for="f in BASE_FILTERS" :key="f.k" class="f-row">
           <span class="f-lb">{{ f.n }}</span>
           <div class="f-opts">
-            <span class="opt all" :class="{ on: !filters[f.k] }" @click="filters[f.k] = ''">全部</span>
+            <span class="opt all" :class="{ on: !filters[f.k].length }" @click="filters[f.k] = []">全部</span>
             <span
               v-for="o in f.opts"
               :key="o.k"
               class="opt"
-              :class="{ on: filters[f.k] === o.k }"
-              @click="filters[f.k] = o.k"
+              :class="{ on: filters[f.k].includes(o.k) }"
+              @click="toggleFilter(f.k, o.k)"
             >{{ o.n }}</span>
           </div>
         </div>
-      </div>
-
-      <div class="side-toolbar">
-        <span class="tb-tip">共 <b>{{ filtered.length }}</b> 站</span>
-        <span class="tb-ops"><ExportButton @export="exportList" /></span>
+        </div>
       </div>
 
       <div class="side-table">
@@ -482,25 +455,22 @@
           </thead>
           <tbody>
             <tr
-              v-for="(s, i) in pageRows"
+              v-for="(s, i) in filtered"
               :key="s.code"
               :class="{ sel: s.code === popCode }"
               @click="openPop(s)"
             >
-              <td class="muted">{{ (page - 1) * PAGE + i + 1 }}</td>
+              <td class="muted">{{ i + 1 }}</td>
               <td>{{ s.code }}</td>
               <td class="nm"><b>{{ s.nm }}</b></td>
               <td>{{ s.cat }}</td>
               <td>{{ s.cls }}</td>
             </tr>
+            <tr v-if="!filtered.length">
+              <td colspan="5" class="side-empty">没有符合条件的测站</td>
+            </tr>
           </tbody>
         </table>
-      </div>
-
-      <div class="side-page">
-        <span>第 {{ page }} / {{ pages }} 页</span>
-        <button class="pg" type="button" :disabled="page === 1" @click="page--">上一页</button>
-        <button class="pg" type="button" :disabled="page === pages" @click="page++">下一页</button>
       </div>
     </aside>
 
@@ -574,11 +544,12 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ref, shallowRef, reactive, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
+import { useRoute } from 'vue-router'
 import {
   STATIONS, ALL_STATIONS, ALL_CLASSES, ALL_ELEMENTS, ALL_SLPS, DISTRICTS,
-  DISTRICT_AREA, stationsAtYear, EVOLUTION_EVENTS,
+  DISTRICT_AREA, stationsAtYear, EVOLUTION_EVENTS, hashStr,
   upDown, extremes, feat5y, deviceList, inspectHistory, last24h
 } from '@/data/stationNetwork'
 import {
@@ -588,6 +559,7 @@ import {
 import { svgToPng, downloadBlob, downloadSvg } from '@/utils/exportImage'
 import BarChart from '@/components/BarChart.vue'
 import ExportButton from '@/components/ExportButton.vue'
+import StationDetailPopup from './components/StationDetailPopup.vue'
 import { downloadCsv } from '@/utils/csv'
 import BasicInformation from '@/views/danzhan/basicInformation.vue'
 import StationSketch from '@/views/danzhan/shiyitu.vue'
@@ -636,8 +608,10 @@ function fitScale() {
   return Math.min(px.w / view.w, px.h / view.h)
 }
 function clampAxis(v, size, box) {
-  if (size <= box) return Math.min(Math.max(0, v), box - size)
-  return Math.min(Math.max(box - size, v), 0)
+  // 允许地图边缘最多拖出可视区 40%，避免缩放/定位后贴边被卡住拖不动
+  const min = -size * 0.4
+  const max = box - size * 0.6
+  return Math.min(Math.max(min, v), max)
 }
 function clampView() {
   view.x = clampAxis(view.x, view.w, MW)
@@ -668,17 +642,26 @@ function onDown(e) {
   drag.sx = e.clientX; drag.sy = e.clientY
   drag.vx = view.x; drag.vy = view.y
   drag.moved = false
+  hideTip()
 }
-function onMove(e) {
-  if (!dragging.value) return
-  const dx = e.clientX - drag.sx
-  const dy = e.clientY - drag.sy
-  if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 4) return
+let moveRaf = 0
+let moveEvt = null
+function applyMove() {
+  moveRaf = 0
+  if (!dragging.value || !moveEvt) return
+  const dx = moveEvt.clientX - drag.sx
+  const dy = moveEvt.clientY - drag.sy
+  if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 3) return
   drag.moved = true
   const s = fitScale()
   view.x = drag.vx - dx / s
   view.y = drag.vy - dy / s
   clampView()
+}
+function onMove(e) {
+  if (!dragging.value) return
+  moveEvt = e
+  if (!moveRaf) moveRaf = requestAnimationFrame(applyMove)
 }
 let suppressClick = false
 function onUp() {
@@ -794,8 +777,8 @@ const tiles = computed(() => {
 })
 
 /* ================= 水利片区 / 行政区（城建坐标 2000 版 GeoJSON） ================= */
-const SLP2000 = ref([])  // slp2000.json features（MultiPolygon，城建坐标）
-const XZQ2000 = ref([])  // xzq2000.json features（Polygon，城建坐标）
+const SLP2000 = shallowRef([])  // slp2000.json features（MultiPolygon，城建坐标）
+const XZQ2000 = shallowRef([])  // xzq2000.json features（Polygon，城建坐标）
 const showSlp = ref(true)
 
 /** 城建坐标(米) → SVG 视口坐标 */
@@ -852,6 +835,233 @@ const distPath = computed(() => {
   }
   return m
 })
+
+/* ================= 三线一面布局分类（右侧筛选「布局分类」） ================= */
+const HP2000 = shallowRef([]) // 黄浦江苏州河2000.json features（城建坐标）
+const LAYOUT_CLASSES = ['省市边界', '黄浦江干流及两翼', '沿江沿海']
+// 沿海分类的站点范围（按客户画的沿江沿海红线：主陆地岸线，不含崇明等岛屿）
+const COAST_TAG_DISTRICTS = ['宝山区', '浦东新区', '奉贤区', '金山区']
+
+/** 点是否在环内（城建坐标，射线法） */
+function inRing(x, y, ring) {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0]
+    const yi = ring[i][1]
+    const xj = ring[j][0]
+    const yj = ring[j][1]
+    if (((yi > y) !== (yj > y)) && (x < ((xj - xi) * (y - yi)) / (yj - yi) + xi)) inside = !inside
+  }
+  return inside
+}
+function ringArea(ring) {
+  let s = 0
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    s += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1]
+  }
+  return s / 2
+}
+/** 点到线段距离平方 */
+function segDist2(px, py, ax, ay, bx, by) {
+  const dx = bx - ax
+  const dy = by - ay
+  const L2 = dx * dx + dy * dy
+  if (L2 === 0) return (px - ax) ** 2 + (py - ay) ** 2
+  let t = ((px - ax) * dx + (py - ay) * dy) / L2
+  if (t < 0) t = 0
+  else if (t > 1) t = 1
+  const cx = ax + t * dx
+  const cy = ay + t * dy
+  return (px - cx) ** 2 + (py - cy) ** 2
+}
+/** 点是否贴着环（用于判断区与区之间的公共边：顶点密度不同的公共边也能识别） */
+function nearRing(x, y, ring, eps2) {
+  for (let i = 0; i < ring.length - 1; i++) {
+    const a = ring[i]
+    const b = ring[i + 1]
+    if (segDist2(x, y, a[0], a[1], b[0], b[1]) <= eps2) return true
+  }
+  return false
+}
+
+/**
+ * 提取「三线」几何：
+ *  - 省市边界：嘉定、青浦、金山（西/北侧）以及宝山很小一段与江苏/浙江交界的陆域边界
+ *  - 沿江沿海：宝山（北/东）、浦东、奉贤、金山（南）沿长江口与杭州湾的岸线（不含崇明等岛屿）
+ * 做法：逐段判断是否属于“公共内部边”（midpoint 在别的区内或贴着别的区边），排除后按法线方向区分陆界与岸线
+ */
+const outerArcs = computed(() => {
+  const feats = XZQ2000.value
+  if (!feats.length) return { boundary: [], coast: [], borderPts: [], coastPts: [] }
+  const parsed = feats.map((f) => ({
+    name: (f.properties && (f.properties.name || f.properties.NAME)) || '',
+    rings: ringsOf(f.geometry)
+  }))
+  // 每个环 bbox，加速“点在其他区内/贴着其他区边”的判断
+  const ringBoxes = parsed.map((d) => d.rings.map((ring) => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+    for (const p of ring) {
+      if (p[0] < x0) x0 = p[0]
+      if (p[0] > x1) x1 = p[0]
+      if (p[1] < y0) y0 = p[1]
+      if (p[1] > y1) y1 = p[1]
+    }
+    return [x0, y0, x1, y1]
+  }))
+  const EPS2 = 30 * 30
+  const nearOtherDistrict = (di, x, y) => {
+    for (let j = 0; j < parsed.length; j++) {
+      if (j === di) continue
+      const rings = parsed[j].rings
+      for (let k = 0; k < rings.length; k++) {
+        const r = rings[k]
+        if (r.length < 3) continue
+        const b = ringBoxes[j][k]
+        if (x < b[0] - 40 || x > b[2] + 40 || y < b[1] - 40 || y > b[3] + 40) continue
+        if (inRing(x, y, r) || nearRing(x, y, r, EPS2)) return true
+      }
+    }
+    return false
+  }
+  // 线段内部取样判断是否为区与区之间的公共内部边（端点是相邻区拐点，不参与判断）
+  const isInternal = (di, a, b) => {
+    for (const t of [0.2, 0.35, 0.5, 0.65, 0.8]) {
+      const x = a[0] + (b[0] - a[0]) * t
+      const y = a[1] + (b[1] - a[1]) * t
+      if (nearOtherDistrict(di, x, y)) return true
+    }
+    return false
+  }
+  // 按区分类：返回该区外边界段属于 border / coast 还是空（其他区不画）
+  const classify = (name, nx, ny, mx, my) => {
+    if (name === '嘉定区' || name === '青浦区') return 'border'
+    if (name === '宝山区') return nx < -0.4 ? 'border' : 'coast'
+    // 金山：西/西北侧为浙江陆界，南部（杭州湾一侧）为岸线
+    if (name === '金山区') return (my < -47000 && mx > -35000) ? 'coast' : 'border'
+    if (name === '浦东新区' || name === '奉贤区') return 'coast'
+    return '' // 崇明及中心城区等不画
+  }
+
+  const boundary = []
+  const coast = []
+  parsed.forEach((d, di) => {
+    if (d.name === '崇明区') return
+    const rings = d.rings.filter((r) => r.length >= 3)
+    if (!rings.length) return
+    // 只取该区主环（面积最大），跳过零星小岛
+    let main = rings[0]
+    let maxA = 0
+    for (const r of rings) {
+      const a = Math.abs(ringArea(r))
+      if (a > maxA) { maxA = a; main = r }
+    }
+    const n = main.length
+    const ccw = ringArea(main) > 0
+    const kinds = new Array(n).fill('')
+    for (let i = 0; i < n; i++) {
+      const a = main[i]
+      const b = main[(i + 1) % n]
+      const dx = b[0] - a[0]
+      const dy = b[1] - a[1]
+      const L = Math.hypot(dx, dy)
+      if (!L) continue
+      const mx = (a[0] + b[0]) / 2
+      const my = (a[1] + b[1]) / 2
+      if (isInternal(di, a, b)) continue
+      // 外法线（x 向东，y 向北）
+      const nx = ccw ? dy / L : -dy / L
+      const ny = ccw ? -dx / L : dx / L
+      kinds[i] = classify(d.name, nx, ny, mx, my)
+    }
+    const collect = (kind, target) => {
+      const runs = []
+      let i = 0
+      while (i < n) {
+        if (kinds[i] !== kind) { i++; continue }
+        let j = i
+        while (j < n && kinds[j] === kind) j++
+        const pts = []
+        for (let k = i; k < j; k++) pts.push(main[k])
+        pts.push(main[j % n])
+        runs.push(pts)
+        i = j
+      }
+      // 首尾相接的同类型段合并
+      if (runs.length > 1 && kinds[0] === kind && kinds[n - 1] === kind) {
+        const merged = runs.pop().concat(runs[0].slice(1))
+        runs[0] = merged
+      }
+      runs.forEach((r) => { if (r.length >= 2) target.push(r) })
+    }
+    collect('border', boundary)
+    collect('coast', coast)
+  })
+  return {
+    boundary,
+    coast,
+    borderPts: boundary.flat(),
+    coastPts: coast.flat()
+  }
+})
+
+function runPath(run) {
+  return run.map((p, i) => {
+    const [sx, sy] = toSvg(p[0], p[1])
+    return (i ? 'L' : 'M') + sx.toFixed(1) + ',' + sy.toFixed(1)
+  }).join('')
+}
+
+/** 黄浦江干流要素（取 ENNM/name 为黄浦江的那条，排除苏州河） */
+const huangpuFeatures = computed(() => HP2000.value.filter((f) => {
+  const n = (f.properties && (f.properties.ENNM || f.properties.name || f.properties.NAME)) || ''
+  return n.includes('黄浦江')
+}))
+
+const layoutRegions = computed(() => {
+  const oa = outerArcs.value
+  return {
+    boundaryPaths: oa.boundary.map(runPath),
+    coastPaths: oa.coast.map(runPath),
+    huangpuPaths: huangpuFeatures.value.map((f) => geoPath(f.geometry))
+  }
+})
+
+/** 每个站点所属的布局分类（可同时属于多类） */
+const layoutTags = computed(() => {
+  const map = new Map()
+  if (!XZQ2000.value.length) return map
+  const borderPts = outerArcs.value.borderPts
+  const coastPts = outerArcs.value.coastPts
+  const hpPts = huangpuFeatures.value.flatMap((f) => ringsOf(f.geometry).flat())
+  // 只要判断“在阈值范围内”，找到即提前退出
+  const nearWithin = (pts, x, y, r2) => {
+    for (let i = 0; i < pts.length; i++) {
+      const dx = pts[i][0] - x
+      const dy = pts[i][1] - y
+      if (dx * dx + dy * dy <= r2) return true
+    }
+    return false
+  }
+  const HP_R2 = 2500 * 2500
+  const BD_R2 = 3500 * 3500
+  for (const s of ALL_STATIONS) {
+    const tags = []
+    const x = s.cx
+    const y = s.cy
+    if ((s.riv && String(s.riv).includes('黄浦江')) || (hpPts.length && nearWithin(hpPts, x, y, HP_R2))) {
+      tags.push('黄浦江干流及两翼')
+    }
+    if (borderPts.length && nearWithin(borderPts, x, y, BD_R2)) {
+      tags.push('省市边界')
+    }
+    if (COAST_TAG_DISTRICTS.includes(s.dist) && coastPts.length && nearWithin(coastPts, x, y, BD_R2)) {
+      tags.push('沿江沿海')
+    }
+    map.set(s.code, tags)
+  }
+  return map
+})
+const layoutOf = (code) => layoutTags.value.get(code) || []
 
 /* ================= 筛选（右侧明细表内） ================= */
 /* 站点沿革：拖动年份查看当年站网布局 */
@@ -971,18 +1181,53 @@ const CAT_COLORS = {
 }
 const catOf = (s) => (CAT_KEYS.includes(s.cat) ? s.cat : '其他')
 
-const filters = reactive({ cls: '', cat: '', elem: '', dist: '', slp: '' })
+const filters = reactive({ cls: [], cat: [], elem: [], dist: [], slp: [], unit: [], layout: '' })
+const filterOpen = ref(false)
 const BASE_FILTERS = [
-  { k: 'cls', n: '站点类型', opts: ALL_CLASSES.map((v) => ({ k: v, n: v })) },
-  { k: 'cat', n: '站别', opts: CAT_OPTIONS },
+  { k: 'cls', n: '测站级别', opts: ALL_CLASSES.map((v) => ({ k: v, n: v })) },
+  { k: 'cat', n: '测站站别', opts: CAT_OPTIONS },
   { k: 'elem', n: '监测项目', opts: ALL_ELEMENTS.map((v) => ({ k: v, n: v })) }
 ]
+
+/* 管理单位：上海市水文总站 3 个监测中队 + 区水文机构 9 个区，全部平铺列出 */
+const ZONGDUI_TEAMS = ['松浦监测中队', '吴淞监测中队', '苏州河监测中队']
+const DISTRICT_UNITS = [
+  '浦东新区水文水资源管理事务中心',
+  '闵行区水文站', '宝山区水文站', '嘉定区水文站', '金山区水文站',
+  '松江区水文站', '青浦区水文勘测队', '奉贤区水文站', '崇明区水文站'
+]
+const UNIT_OPTIONS = [...ZONGDUI_TEAMS, ...DISTRICT_UNITS]
+const DISTRICT_UNIT_MAP = {
+  浦东新区: '浦东新区水文水资源管理事务中心',
+  闵行区: '闵行区水文站',
+  宝山区: '宝山区水文站',
+  嘉定区: '嘉定区水文站',
+  金山区: '金山区水文站',
+  松江区: '松江区水文站',
+  青浦区: '青浦区水文勘测队',
+  奉贤区: '奉贤区水文站',
+  崇明区: '崇明区水文站'
+}
+function unitOf(s) {
+  const du = DISTRICT_UNIT_MAP[s.dist]
+  const h = hashStr(s.code + 'mgmt')
+  if (du && h % 5 < 3) return du
+  return ZONGDUI_TEAMS[h % 3]
+}
+function toggleFilter(k, v) {
+  const arr = filters[k]
+  const i = arr.indexOf(v)
+  if (i >= 0) arr.splice(i, 1)
+  else arr.push(v)
+}
 function resetFilters() {
-  filters.cls = ''
-  filters.cat = ''
-  filters.elem = ''
-  filters.dist = ''
-  filters.slp = ''
+  filters.cls = []
+  filters.cat = []
+  filters.elem = []
+  filters.dist = []
+  filters.slp = []
+  filters.unit = []
+  filters.layout = ''
 }
 
 /** 导出当前筛选结果（与项目其它表格一致） */
@@ -993,13 +1238,44 @@ function exportList() {
 }
 
 const filtered = computed(() => visibleStations.value.filter((s) => {
-  if (filters.cls && s.cls !== filters.cls) return false
-  if (filters.cat && catOf(s) !== filters.cat) return false
-  if (filters.elem && !s.elems.includes(filters.elem)) return false
-  if (filters.dist && s.dist !== filters.dist) return false
-  if (filters.slp && s.slp !== filters.slp) return false
+  if (filters.cls.length && !filters.cls.includes(s.cls)) return false
+  if (filters.cat.length && !filters.cat.includes(catOf(s))) return false
+  if (filters.elem.length && !filters.elem.some((e) => s.elems.includes(e))) return false
+  if (filters.dist.length && !filters.dist.includes(s.dist)) return false
+  if (filters.slp.length && !filters.slp.includes(s.slp)) return false
+  if (filters.unit.length && !filters.unit.includes(unitOf(s))) return false
+  if (filters.layout && !layoutOf(s.code).includes(filters.layout)) return false
   return true
 }))
+
+/** 综合情况：默认口径为全市总体描述，筛选/沿革时随当前范围变化 */
+const overview = computed(() => {
+  const list = filtered.value
+  const hasFilter = filters.cls.length || filters.cat.length || filters.elem.length ||
+    (dim.value === 'dist' ? filters.dist.length : filters.slp.length) ||
+    filters.unit.length || filters.layout
+  if (!hasFilter && !evoMode.value) {
+    return { scope: '全市', total: 718, basic: 64, important: 8, wq: 99, gw: 91 }
+  }
+  const basic = list.filter((s) => s.cls === '基本站').length
+  const important = list.filter((s) => s.cls === '基本站' && catOf(s) === '水文' && hashStr(s.code + 'lv') % 9 === 0).length
+  const wq = list.filter((s) => catOf(s) === '水质').length
+  const gw = list.filter((s) => catOf(s) === '地下水').length
+  // 具体范围名称：按当前所选条件拼出（如“静安区”“黄浦江…”“静安区（水位站、雨量）”）
+  const areas = (dim.value === 'dist' ? filters.dist : filters.slp).slice()
+  const extras = []
+  if (filters.cls.length) extras.push(filters.cls.join('、'))
+  if (filters.cat.length) extras.push(filters.cat.map((c) => `${c}站`).join('、'))
+  if (filters.elem.length) extras.push(filters.elem.join('、'))
+  if (filters.unit.length) extras.push(filters.unit.join('、'))
+  if (filters.layout) extras.push(filters.layout)
+  let scope = ''
+  if (areas.length && extras.length) scope = `${areas.join('、')}（${extras.join('、')}）`
+  else if (areas.length) scope = areas.join('、')
+  else if (extras.length) scope = extras.join('、')
+  if (!scope) scope = evoMode.value ? `${year.value} 年` : '全市'
+  return { scope, total: list.length, basic, important, wq, gw }
+})
 
 /* 右侧明细表分页 */
 const PAGE = 12
@@ -1018,11 +1294,12 @@ const dim = ref('dist')
 function setDim(k) {
   if (dim.value === k) return
   dim.value = k
-  filters.dist = ''
-  filters.slp = ''
+  filters.dist = []
+  filters.slp = []
+  page.value = 1
 }
-const curAdm = computed(() => (dim.value === 'dist' ? filters.dist : ''))
-const curSlp = computed(() => (dim.value === 'slp' ? filters.slp : ''))
+const curAdm = computed(() => (dim.value === 'dist' && filters.dist.length === 1 ? filters.dist[0] : ''))
+const curSlp = computed(() => (dim.value === 'slp' && filters.slp.length === 1 ? filters.slp[0] : ''))
 const groupOf = (s) => (dim.value === 'slp' ? s.slp : s.dist)
 
 /* 行政分区 / 水利片区的几何中心（气泡定位用，取 2000 版 GeoJSON 的城建坐标） */
@@ -1053,7 +1330,7 @@ const slpCenter = computed(() => {
 })
 
 const clusters = computed(() => {
-  if (zoomed.value || evoMode.value) return []
+  if (zoomed.value || evoMode.value || filters.layout) return []
   const g = new Map()
   for (const s of filtered.value) {
     const key = groupOf(s)
@@ -1071,7 +1348,7 @@ const clusters = computed(() => {
 
 const showLabels = computed(() => view.w <= MW * 0.20)
 const dots = computed(() => {
-  if (!zoomed.value && !evoMode.value) return []
+  if (!zoomed.value && !evoMode.value && !filters.layout) return []
   const list = filtered.value
   const labelSet = new Set()
   if (showLabels.value) {
@@ -1119,6 +1396,7 @@ const penta = (r) => {
 /* ================= 交互 ================= */
 const tip = reactive({ show: false, left: 0, top: 0, st: null })
 function showTip(st, e) {
+  if (dragging.value) return
   const box = mapWrap.value ? mapWrap.value.getBoundingClientRect() : { left: 0, top: 0 }
   tip.st = st
   tip.show = true
@@ -1141,12 +1419,61 @@ function zoomToDist(name) {
   let w = Math.max(60, (x1 - x0) * 1.9)
   let h = (y1 - y0) * 1.9
   if (h > w / ar) w = h * ar
-  view.w = Math.min(w, MW)
+  // 点击聚集圆圈后直接放大到能显示单站点的级别（zoomed: view.w <= MW * 0.42）
+  view.w = Math.min(Math.min(w, MW * 0.36), MW)
   view.h = view.w / ar
   view.x = (x0 + x1) / 2 - view.w / 2
   view.y = (y0 + y1) / 2 - view.h / 2
   clampView()
 }
+
+/** 选择「布局分类」后：定位并放大到该类线/面及对应站点的整体范围 */
+function fitToLayout(key) {
+  const pts = []
+  const pushRing = (ring) => ring.forEach((p) => pts.push(toSvg(p[0], p[1])))
+  if (key === '省市边界') {
+    outerArcs.value.boundary.forEach(pushRing)
+  } else if (key === '沿江沿海') {
+    outerArcs.value.coast.forEach(pushRing)
+  } else if (key === '黄浦江干流及两翼') {
+    huangpuFeatures.value.forEach((f) => ringsOf(f.geometry).forEach(pushRing))
+  }
+  for (const s of filtered.value) {
+    const xy = XY.get(s.code)
+    if (xy) pts.push(xy)
+  }
+  if (!pts.length) return
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity
+  for (const [x, y] of pts) {
+    if (x < x0) x0 = x
+    if (x > x1) x1 = x
+    if (y < y0) y0 = y
+    if (y > y1) y1 = y
+  }
+  // 右侧明细面板悬浮盖在地图上，居中要按左侧可见区域算，而不是整幅地图的宽度
+  const panelW = panelOpen.value ? 540 : 0
+  const fullW = px.w || 1
+  const fullH = px.h || 1
+  const availW = fullW - panelW > 200 ? fullW - panelW : fullW
+  const bw = Math.max(x1 - x0, 40)
+  const bh = Math.max(y1 - y0, 40)
+  // 可见区域宽 availW、高 fullH，留 12% 边距
+  const needW = Math.max((bw / (availW * 0.86)) * fullW, (bh / (fullH * 0.86)) * fullW, 120)
+  const wmax = Math.max(MW, MH * (fullW / fullH) * 1.15)
+  view.w = Math.min(needW, wmax)
+  view.h = view.w / (fullW / fullH)
+  const s = fullW / view.w // 屏幕像素 / 地图单位
+  view.x = (x0 + x1) / 2 - (availW / 2) / s
+  view.y = (y0 + y1) / 2 - (fullH / 2) / s
+  clampView()
+}
+watch(() => filters.layout, (v) => {
+  if (v) nextTick(() => fitToLayout(v))
+})
+// 若几何数据比点击晚到（首次加载 fetch 中），加载完再重新定位一次
+watch([huangpuFeatures, outerArcs], () => {
+  if (filters.layout) nextTick(() => fitToLayout(filters.layout))
+})
 
 /* ================= 可视化测站（弹窗） ================= */
 const PANEL_TABS = [
@@ -1154,6 +1481,7 @@ const PANEL_TABS = [
   { k: 'syt', n: '测站示意图' },
   { k: 'hdm', n: '横断面' },
   { k: 'zdm', n: '纵断面' },
+  { k: 'pano', n: '720全景' },
   { k: 'live', n: '实时工况' },
   { k: 'video', n: '视频监控' },
   { k: 'feat', n: '特征值' },
@@ -1296,11 +1624,13 @@ function buildSvg() {
     const cat = catOf(st)
     const c = st.status === '在线' ? CAT_COLORS[cat] : '#909399'
     const r = 2.4
-    if (cat === '水位') g += `<rect x="${(cx - r * 0.88).toFixed(1)}" y="${(cy - r * 0.88).toFixed(1)}" width="${(r * 1.76).toFixed(1)}" height="${(r * 1.76).toFixed(1)}" fill="${c}"/>`
-    else if (cat === '降水') g += `<polygon points="${cx.toFixed(1)},${(cy - r * 1.56).toFixed(1)} ${(cx + r * 1.48).toFixed(1)},${(cy + r * 1.21).toFixed(1)} ${(cx - r * 1.48).toFixed(1)},${(cy + r * 1.21).toFixed(1)}" fill="${c}"/>`
+    const triPt = `${cx.toFixed(1)},${(cy + r * 1.5).toFixed(1)} ${(cx + r * 1.12).toFixed(1)},${(cy - r * 0.7).toFixed(1)} ${(cx - r * 1.12).toFixed(1)},${(cy - r * 0.7).toFixed(1)}`
+    if (cat === '水文') g += `<polygon points="${triPt}" fill="${c}" stroke="#fff" stroke-width="0.8"/>`
+    else if (cat === '水位') g += `<polygon points="${triPt}" fill="#fff" stroke="${c}" stroke-width="1.1"/>`
+    else if (cat === '降水') g += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r}" fill="${c}" stroke="#fff" stroke-width="0.8"/>`
     else if (cat === '水质') g += `<polygon points="${cx.toFixed(1)},${(cy - r * 1.52).toFixed(1)} ${(cx + r * 1.52).toFixed(1)},${cy.toFixed(1)} ${cx.toFixed(1)},${(cy + r * 1.52).toFixed(1)} ${(cx - r * 1.52).toFixed(1)},${cy.toFixed(1)}" fill="${c}"/>`
-    else if (cat === '地下水') g += `<polygon points="${cx.toFixed(1)},${(cy + r * 1.56).toFixed(1)} ${(cx + r * 1.48).toFixed(1)},${(cy - r * 1.21).toFixed(1)} ${(cx - r * 1.48).toFixed(1)},${(cy - r * 1.21).toFixed(1)}" fill="${c}"/>`
-    else if (cat === '其他') g += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(r * 1.05).toFixed(1)}" fill="#fff" stroke="${c}" stroke-width="1.6"/>`
+    else if (cat === '地下水') g += `<rect x="${(cx - r * 0.85).toFixed(1)}" y="${(cy - r * 0.85).toFixed(1)}" width="${(r * 1.7).toFixed(1)}" height="${(r * 1.7).toFixed(1)}" fill="#fff" stroke="${c}" stroke-width="1.1"/><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(r * 0.32).toFixed(1)}" fill="${c}"/>`
+    else if (cat === '其他') g += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(r * 1.05).toFixed(1)}" fill="#fff" stroke="${c}" stroke-width="1.2"/>`
     else g += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r}" fill="${c}"/>`
     if (ex.showName && st.cls === '基本站') {
       g += `<text x="${(cx + 5).toFixed(1)}" y="${(cy + 2.6).toFixed(1)}" font-size="7.4" fill="#17324a" font-family="${FONT}">${xml(st.nm)}</text>`
@@ -1310,11 +1640,11 @@ function buildSvg() {
   let lg = ''
   if (ex.showLegend) {
     const items = [
-      ['水文站', 'circle', CAT_COLORS['水文']],
-      ['水位站', 'rect', CAT_COLORS['水位']],
-      ['降水站', 'tri', CAT_COLORS['降水']],
+      ['水文站', 'tri-solid', CAT_COLORS['水文']],
+      ['水位站', 'tri-hollow', CAT_COLORS['水位']],
+      ['降水站', 'circle', CAT_COLORS['降水']],
       ['水质站', 'dia', CAT_COLORS['水质']],
-      ['地下水站', 'tri2', CAT_COLORS['地下水']],
+      ['地下水站', 'well', CAT_COLORS['地下水']],
       ['其他站', 'circle-s', CAT_COLORS['其他']]
     ]
     const lx = EX_PAD + 12
@@ -1323,11 +1653,12 @@ function buildSvg() {
     lg += `<text x="${lx + 9}" y="${ly + 17}" font-size="11" font-weight="700" fill="#017de4" font-family="${FONT}">图例</text>`
     items.forEach(([n, k, c], i) => {
       const yy = ly + 32 + i * 17
-      if (k === 'circle') lg += `<circle cx="${lx + 14}" cy="${yy - 3}" r="3.2" fill="${c}"/>`
+      const tp = `${lx + 14},${yy} ${lx + 17.6},${yy - 7} ${lx + 10.4},${yy - 7}`
+      if (k === 'tri-solid') lg += `<polygon points="${tp}" fill="${c}"/>`
+      else if (k === 'tri-hollow') lg += `<polygon points="${tp}" fill="#fff" stroke="${c}" stroke-width="1.4"/>`
+      else if (k === 'well') lg += `<rect x="${lx + 10.6}" y="${yy - 6.8}" width="6.8" height="6.8" fill="#fff" stroke="${c}" stroke-width="1.2"/><circle cx="${lx + 14}" cy="${yy - 3.4}" r="1.2" fill="${c}"/>`
+      else if (k === 'circle') lg += `<circle cx="${lx + 14}" cy="${yy - 3}" r="3.2" fill="${c}"/>`
       else if (k === 'circle-s') lg += `<circle cx="${lx + 14}" cy="${yy - 3}" r="2.8" fill="#fff" stroke="${c}" stroke-width="1.2"/>`
-      else if (k === 'rect') lg += `<rect x="${lx + 10.8}" y="${yy - 6.2}" width="6.4" height="6.4" fill="${c}"/>`
-      else if (k === 'tri') lg += `<polygon points="${lx + 14},${yy - 7} ${lx + 17.6},${yy} ${lx + 10.4},${yy}" fill="${c}"/>`
-      else if (k === 'tri2') lg += `<polygon points="${lx + 14},${yy} ${lx + 17.6},${yy - 7} ${lx + 10.4},${yy - 7}" fill="${c}"/>`
       else if (k === 'dia') lg += `<polygon points="${lx + 14},${yy - 7} ${lx + 17.6},${yy - 3} ${lx + 14},${yy + 1} ${lx + 10.4},${yy - 3}" fill="${c}"/>`
       else lg += `<polygon points="${lx + 14},${yy - 7} ${lx + 17},${yy - 3.6} ${lx + 16},${yy + 1} ${lx + 12},${yy + 1} ${lx + 11},${yy - 3.6}" fill="${c}"/>`
       lg += `<text x="${lx + 24}" y="${yy}" font-size="10" fill="#35506a" font-family="${FONT}">${n}</text>`
@@ -1389,6 +1720,13 @@ function onKey(e) {
     else if (pop.open) closePop()
   }
 }
+const route = useRoute()
+function openByQuery() {
+  const code = route.query.code
+  if (!code) return
+  const st = ALL_STATIONS.find((x) => x.code === code) || STATIONS.find((x) => x.code === code)
+  if (st) setTimeout(() => openPop(st), 80)
+}
 onMounted(() => {
   measure()
   ro = new ResizeObserver(() => measure())
@@ -1396,6 +1734,8 @@ onMounted(() => {
   window.addEventListener('mousemove', onMove)
   window.addEventListener('mouseup', onUp)
   window.addEventListener('keydown', onKey)
+  // 从测站管理点击站名跳转过来：直接打开该站单站详情弹窗
+  openByQuery()
   const base = import.meta.env.BASE_URL
   fetch(base + 'data/slp2000.json')
     .then((r) => r.json())
@@ -1405,10 +1745,15 @@ onMounted(() => {
     .then((r) => r.json())
     .then((d) => { XZQ2000.value = d.features || [] })
     .catch(() => {})
+  fetch(base + 'data/黄浦江苏州河2000.json')
+    .then((r) => r.json())
+    .then((d) => { HP2000.value = d.features || [] })
+    .catch(() => {})
 })
 onBeforeUnmount(() => {
   if (ro) ro.disconnect()
   clearInterval(playTimer)
+  if (moveRaf) cancelAnimationFrame(moveRaf)
   window.removeEventListener('mousemove', onMove)
   window.removeEventListener('mouseup', onUp)
   window.removeEventListener('keydown', onKey)
@@ -1472,9 +1817,10 @@ onBeforeUnmount(() => {
   line-height: 1.7;
   min-width: 148px;
 }
-.gis-legend .gl-hd { font-weight: 700; color: #017de4; font-size: 12.5px; margin-bottom: 3px; }
+.gis-legend .gl-hd { font-weight: 700; color: #17324a; font-size: 12.5px; margin-bottom: 5px; padding-bottom: 4px; border-bottom: 1px solid #e6edf5; }
 .gis-legend .gl-grp { font-size: 11px; color: #93a4b5; margin: 5px 0 1px; }
 .gis-legend .gl-row { display: flex; align-items: center; gap: 6px; }
+.gis-legend .gl-row svg { width: 13px; height: 13px; flex: none; display: block; }
 .gis-legend i { width: 10px; height: 10px; display: inline-block; flex: none; }
 .gis-legend .s-cir { border-radius: 50%; background: #017de4; }
 .gis-legend .s-rec { background: #16b8b0; }
@@ -1663,6 +2009,8 @@ onBeforeUnmount(() => {
 .pop-tabs span.on { color: #017de4; border-bottom-color: #017de4; font-weight: 700; }
 .pop-body { flex: 1; overflow: hidden; padding: 0; }
 .pop-comp { height: 100%; padding: 12px 18px 18px; box-sizing: border-box; overflow: hidden; }
+.pano-wrap { padding: 0; background: #0e1a26; }
+.pano-wrap iframe { width: 100%; height: 100%; border: 0; display: block; }
 .pop-scroll { overflow: auto; }
 
 .gs-sec {
@@ -1764,6 +2112,76 @@ onBeforeUnmount(() => {
 }
 .side-hd b { font-size: 14px; font-weight: 700; color: #303133; }
 .side-hd .cnt { margin-left: auto; font-size: 13px; color: #909399; font-weight: 400; }
+.side-hd .hd-ops { margin-left: auto; display: flex; align-items: center; }
+.side-hd .hd-ops :deep(.btn-exp) { height: 26px; padding: 0 10px; font-size: 12.5px; }
+
+/* 综合情况卡片（参考监测总览的统计卡样式，配图标+标题+高亮数字） */
+.side-overview {
+  flex: none;
+  margin: 10px 12px;
+  padding: 10px 12px 11px;
+  background: linear-gradient(180deg, #f3f9ff 0%, #ffffff 100%);
+  border: 1px solid #cfe3f8;
+  border-radius: 5px;
+  box-shadow: 0 1px 4px rgba(1, 125, 228, .06);
+}
+.so-hd { display: flex; align-items: center; gap: 7px; margin-bottom: 6px; }
+.so-ico {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  background: #017de4;
+  color: #fff;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.so-t { font-size: 13.5px; font-weight: 700; color: #17324a; }
+.so-tag {
+  margin-left: auto;
+  max-width: 340px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: #017de4;
+  background: #e8f3fd;
+  border-radius: 10px;
+  padding: 1px 8px;
+}
+.so-txt { font-size: 12.5px; color: #35506a; line-height: 1.85; text-align: justify; }
+.so-txt b {
+  display: inline-block;
+  color: #017de4;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 0 2px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 地图标题：参考「水资源量一张图」 */
+.map-title {
+  position: absolute;
+  left: 50%;
+  top: 16px;
+  transform: translateX(-50%);
+  z-index: 6;
+  pointer-events: none;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, .98);
+  border: 1px solid rgba(1, 125, 228, .3);
+  border-radius: 20px;
+  padding: 9px 30px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #17324a;
+  letter-spacing: .5px;
+  box-shadow: 0 6px 20px rgba(23, 50, 74, .18);
+}
+.gis.side-open .map-title { left: calc(50% - 265px); }
 
 .side-filters { flex: none; padding: 10px 14px 11px; border-bottom: 1px solid #ebeef5; background: #fff; }
 
@@ -1778,7 +2196,10 @@ onBeforeUnmount(() => {
 }
 .filter-head .ft { font-size: 13px; font-weight: 700; color: #303133; }
 .filter-head .fr { margin-left: auto; font-size: 12px; color: #017de4; cursor: pointer; }
+.filter-head .fr.fold { margin-left: 0; }
 .filter-head .fr:hover { text-decoration: underline; }
+.unit-sub-row .f-opts .opt { font-size: 12px; }
+.side-empty { color: #93a4b5; padding: 30px 0 !important; }
 
 .f-row { display: flex; align-items: flex-start; gap: 8px; padding: 5px 0; }
 .f-row + .f-row { border-top: 1px dashed #f3f6fa; }

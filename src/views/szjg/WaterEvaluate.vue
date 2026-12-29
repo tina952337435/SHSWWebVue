@@ -1,53 +1,131 @@
 <template>
   <div class="ewt">
-    <div class="ewt-tabs">
-      <span v-for="t in TABS" :key="t.k" :class="{ on: cur === t.k }" @click="cur = t.k">{{ t.n }}</span>
-    </div>
-
     <div class="ewt-body">
       <!-- ============ 评价统计 ============ -->
       <div v-show="cur === 'stats'" class="wq-pane">
         <div class="io-cond">
           <div class="io-fld">
-            <label>开始时间</label>
-            <input v-model="statStart" type="date" min="2024-01-01" max="2026-12-31" style="width: 150px" />
+            <label>统计时段</label>
+            <div class="sc-tabs">
+              <span v-for="m in STAT_MODES" :key="m.k" class="sc-item" :class="{ on: statMode === m.k }" @click="statMode = m.k">{{ m.n }}</span>
+            </div>
           </div>
-          <div class="io-fld">
-            <label>结束时间</label>
-            <input v-model="statEnd" type="date" min="2024-01-01" max="2026-12-31" style="width: 150px" />
-          </div>
-          <div class="io-fld">
-            <label>行政区</label>
-            <select v-model="statDist" style="width: 120px">
-              <option value="">全部</option>
-              <option v-for="d in DISTRICTS" :key="d" :value="d">{{ d }}</option>
+          <div v-if="statMode !== 'custom'" class="io-fld">
+            <label>年份</label>
+            <select v-model.number="statYear" style="width: 96px">
+              <option v-for="y in YEARS" :key="y" :value="y">{{ y }}</option>
             </select>
           </div>
-          <div class="io-fld">
-            <label>河流</label>
-            <select v-model="statRiver" style="width: 150px">
-              <option value="">全部</option>
-              <option v-for="r in RIVER_OPTS" :key="r" :value="r">{{ r }}</option>
+          <div v-if="statMode === 'month'" class="io-fld">
+            <label>月份</label>
+            <select v-model.number="statMonth" style="width: 80px">
+              <option v-for="m in 12" :key="m" :value="m">{{ m }}月</option>
             </select>
+          </div>
+          <div v-if="statMode === 'half'" class="io-fld">
+            <label>半年</label>
+            <select v-model="statHalf" style="width: 90px">
+              <option value="H1">上半年</option>
+              <option value="H2">下半年</option>
+            </select>
+          </div>
+          <div v-if="statMode === 'custom'" class="io-fld">
+            <input v-model="statStart" type="date" min="2024-01-01" max="2026-12-31" style="width: 140px" />
+            <span class="q-sep">至</span>
+            <input v-model="statEnd" type="date" min="2024-01-01" max="2026-12-31" style="width: 140px" />
+          </div>
+          <div class="io-fld" style="margin-left: 8px">
+            <label>统计对象</label>
+            <div class="sc-tabs">
+              <span class="sc-item" :class="{ on: statTarget === 'all' }" @click="statTarget = 'all'">综合评价</span>
+              <span
+                v-for="p in WQ_PARAMS"
+                :key="p.k"
+                class="sc-item"
+                :class="{ on: statTarget === p.k }"
+                @click="statTarget = p.k"
+              >{{ p.n }}</span>
+            </div>
           </div>
         </div>
 
         <div class="wq-body">
-          <div class="wq-grid">
-            <div class="card">
-              <div class="hd">水质类别天数占比（统计时段）</div>
-              <div class="bd"><BarChart :option="pieOption" :height="230" /></div>
-            </div>
-            <div class="card">
-              <div class="hd">分行政区优Ⅲ类比例（本期 vs 上年同期）</div>
-              <div class="bd"><BarChart :option="barOption" :height="230" /></div>
+          <!-- 水质类别统计（站数）：左饼图 右表格 -->
+          <div class="card stat-blk">
+            <div class="hd">水质类别统计（站数）</div>
+            <div class="sb-grid">
+              <div class="sb-chart"><BarChart :option="stationPieOption" :height="250" /></div>
+              <div class="sb-table">
+                <table class="dt stat-tbl">
+                  <thead><tr><th>水质类别</th><th>站点数</th><th>占比</th></tr></thead>
+                  <tbody>
+                    <tr v-for="c in classStationCounts" :key="c.k">
+                      <td>{{ c.n }}</td>
+                      <td class="num">{{ c.count }}</td>
+                      <td class="num">{{ c.pct }}%</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
 
-          <div class="card" style="margin-top: 12px">
-            <div class="ew-toolbar">
-              <span class="ew-tip">共 {{ statRows.length }} 个站点 · {{ statRange.s }} 至 {{ statRange.e }}</span>
-              <span class="ew-ops"><ExportButton @export="exportStats" /></span>
+          <!-- 主要污染指标：左柱状图 右表格 -->
+          <div class="card stat-blk">
+            <div class="hd">主要污染指标</div>
+            <div class="sb-grid">
+              <div class="sb-chart"><BarChart :option="factorOption" :height="250" /></div>
+              <div class="sb-table">
+                <table class="dt stat-tbl">
+                  <thead>
+                    <tr><th style="width:60px">序号</th><th>监测项目</th><th>超标站点数</th><th>占自动站比例</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="(f, i) in pollutantRows" :key="f.k">
+                      <td>{{ i + 1 }}</td>
+                      <td>{{ f.n }}</td>
+                      <td class="num">{{ f.count }}</td>
+                      <td class="num">{{ f.pct }}%</td>
+                    </tr>
+                    <tr v-if="!pollutantRows.length">
+                      <td colspan="4" class="empty">时段内无超标站点</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- 分区水质状况：左饼图 右表格 -->
+          <div class="card stat-blk">
+            <div class="hd">分区水质状况</div>
+            <div class="sb-grid">
+              <div class="sb-chart"><BarChart :option="districtBarOption" :height="470" /></div>
+              <div class="sb-table">
+                <table class="dt stat-tbl">
+                  <thead>
+                    <tr><th style="width:56px">序号</th><th>行政区</th><th>站点数</th><th>优良站点</th><th>优良率</th><th>主要类别</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="(d, i) in districtStatusRows" :key="d.dist">
+                      <td>{{ i + 1 }}</td>
+                      <td>{{ d.dist }}</td>
+                      <td class="num">{{ d.total }}</td>
+                      <td class="num">{{ d.good }}</td>
+                      <td class="num">{{ d.rate }}%</td>
+                      <td>{{ d.mainCls }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- 水质类别天数统计表（与主要污染指标同卡片样式） -->
+          <div class="card stat-blk" style="margin-bottom: 12px">
+            <div class="hd">
+              水质类别天数统计表
+              <span class="tag"><ExportButton @export="exportStats" /></span>
             </div>
             <div class="bd">
               <table class="dt stat2">
@@ -365,135 +443,279 @@
 
 <script setup>
 import { ref, computed, reactive } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import BarChart from '@/components/BarChart.vue'
 import ExportButton from '@/components/ExportButton.vue'
 import { downloadCsv } from '@/utils/csv'
 import {
-  WQ_STATIONS, WQ_PARAMS, WQ_CLASS_MAP, WQ_STANDARDS, GB3838_ITEMS,
+  WQ_STATIONS, WQ_PARAMS, WQ_CLASSES, WQ_CLASS_MAP, WQ_STANDARDS, GB3838_ITEMS, DISTRICTS,
   valueOf, classify, listDays, dailyValue
 } from '@/data/waterQuality'
 
-const TABS = [
-  { k: 'stats', n: '评价统计' },
-  { k: 'pump', n: '放江影响' },
-  { k: 'manual', n: '人工评价' },
-  { k: 'std', n: '评价标准查阅' },
-  { k: 'auto', n: '自动评价配置' }
-]
-const cur = ref('stats')
+/** 左侧子菜单路由 → 内部视图（路由 meta.sub） */
+const ROUTE_TAB = {
+  pjstat: 'stats',
+  pjfj: 'pump',
+  pjrp: 'manual',
+  pjstd: 'std',
+  pjcfg: 'auto'
+}
+const route = useRoute()
+const cur = computed(() => ROUTE_TAB[route.meta.sub] || 'stats')
 const YEARS = [2024, 2025, 2026]
 
 const year = ref(2026)
 const month = ref(10)
 
-/* ============ 评价统计（时段统计表） ============ */
+/* ============ 评价统计（时段 / 单因子 / 综合评价 / 类别天数 / 主要影响项目） ============ */
+const STAT_MODES = [
+  { k: 'month', n: '月' },
+  { k: 'half', n: '半年' },
+  { k: 'year', n: '年' },
+  { k: 'custom', n: '自定义' }
+]
+const statMode = ref('month')
+const statYear = ref(2026)
+const statMonth = ref(9)
+const statHalf = ref('H1')
 const statStart = ref('2026-01-01')
 const statEnd = ref('2026-09-30')
-const statDist = ref('')
-const statRiver = ref('')
+const statTarget = ref('all')
 
-const RIVER_OPTS = [...new Set(WQ_STATIONS.map((s) => s.riv))].sort()
+const pad2 = (n) => String(n).padStart(2, '0')
+const endOfMonth = (y, m) => `${y}-${pad2(m)}-${pad2(new Date(y, m, 0).getDate())}`
 
-/** 某站某日的综合评价类别（6 项取最差） */
-function classOfDay(st, y, m, d) {
-  return Math.max(...WQ_PARAMS.map((p) => classify(p.k, dailyValue(st, p.k, y, m, d), st.body)))
-}
-
-const statStations = computed(() => WQ_STATIONS.filter((s) => {
-  if (statDist.value && s.dist !== statDist.value) return false
-  if (statRiver.value && s.riv !== statRiver.value) return false
-  return true
-}))
-
-/** 所选时段（起止日期，自动按先后纠正） */
 const statRange = computed(() => {
+  const y = statYear.value
+  if (statMode.value === 'month') {
+    return { s: `${y}-${pad2(statMonth.value)}-01`, e: endOfMonth(y, statMonth.value) }
+  }
+  if (statMode.value === 'half') {
+    return statHalf.value === 'H1'
+      ? { s: `${y}-01-01`, e: `${y}-06-30` }
+      : { s: `${y}-07-01`, e: `${y}-12-31` }
+  }
+  if (statMode.value === 'year') return { s: `${y}-01-01`, e: `${y}-12-31` }
   let s = statStart.value
   let e = statEnd.value
-  if (!s || !e) return { s: '', e: '' }
-  if (s > e) [s, e] = [e, s]
+  if (s && e && s > e) [s, e] = [e, s]
   return { s, e }
 })
 
-/** 上年同期（同月同日，年份减 1） */
-function lastYearRange(r) {
-  const shift = (str) => `${+str.slice(0, 4) - 1}${str.slice(4)}`
-  return { s: shift(r.s), e: shift(r.e) }
-}
+const rangeLabel = computed(() => (statRange.value.s ? `${statRange.value.s} 至 ${statRange.value.e}` : '—'))
+const targetLabel = computed(() => (statTarget.value === 'all'
+  ? '综合评价'
+  : (WQ_PARAMS.find((p) => p.k === statTarget.value) || {}).n || ''))
+const totalMonitorItems = computed(() => WQ_STATIONS.length * WQ_PARAMS.length)
 
-const pctOf = (v, n) => (n ? ((v / n) * 100).toFixed(1) : '0.0')
+const pct1 = (v, n) => (n ? ((v / n) * 100).toFixed(1) : '0.0')
 
-/** 统计一个区间内各类别天数 */
-function aggRange(st, s0, e0) {
-  let n = 0, g = 0, c4 = 0, c5 = 0, c6 = 0
-  listDays(s0, e0).forEach((d) => {
-    n += 1
-    const c = classOfDay(st, d.y, d.m, d.d)
-    if (c <= 3) g += 1
-    else if (c === 4) c4 += 1
-    else if (c === 5) c5 += 1
-    else c6 += 1
+/** 核心统计：按类别天数、6 类测站数、分行政区、主要影响项目 */
+const statsData = computed(() => {
+  const { s, e } = statRange.value
+  const days = s && e ? listDays(s, e) : []
+  const target = statTarget.value
+  const dayCounts = {}
+  WQ_CLASSES.forEach((c) => { dayCounts[c.k] = 0 })
+  const stationCls = {}
+  WQ_CLASSES.forEach((c) => { stationCls[c.k] = 0 })
+  const distMap = {}
+  const factor = {}
+  WQ_PARAMS.forEach((p) => { factor[p.k] = { k: p.k, n: p.n, count: 0 } })
+
+  WQ_STATIONS.forEach((st) => {
+    let worst = 1
+    days.forEach((d) => {
+      // 综合评价 + 主要影响项目
+      let dayMax = 1
+      let drivers = []
+      const cls = {}
+      WQ_PARAMS.forEach((p) => {
+        const c = classify(p.k, dailyValue(st, p.k, d.y, d.m, d.d), st.body)
+        cls[p.k] = c
+        if (c > dayMax) { dayMax = c; drivers = [p.k] }
+        else if (c === dayMax) drivers.push(p.k)
+      })
+      if (dayMax > 3) drivers.forEach((k) => { factor[k].count += 1 })
+      const tCls = target === 'all' ? dayMax : cls[target]
+      dayCounts[tCls] += 1
+      if (tCls > worst) worst = tCls
+    })
+    stationCls[worst] += 1
+    if (!distMap[st.dist]) distMap[st.dist] = { dist: st.dist, total: 0, counts: {} }
+    distMap[st.dist].total += 1
+    distMap[st.dist].counts[worst] = (distMap[st.dist].counts[worst] || 0) + 1
   })
-  return { n, g, c4, c5, c6, gp: pctOf(g, n), c4p: pctOf(c4, n), c5p: pctOf(c5, n), c6p: pctOf(c6, n) }
-}
 
-/** 每站一行：所选时段的各类别天数与比例 */
-const statRows = computed(() => {
-  const r = statRange.value
-  if (!r.s) return []
-  return statStations.value.map((st) => ({ st, ...aggRange(st, r.s, r.e) }))
-})
-
-/** 图二用：上年同期数据（懒计算，仅按行政区聚合） */
-const lastYearRows = computed(() => {
-  const lr = lastYearRange(statRange.value)
-  if (!lr.s) return []
-  return statStations.value.map((st) => ({ st, ...aggRange(st, lr.s, lr.e) }))
-})
-
-/* 图一：时段内全部站点类别天数占比 */
-const pieOption = computed(() => {
-  let good = 0, c4 = 0, c5 = 0, c6 = 0
-  statRows.value.forEach((r) => {
-    good += r.g; c4 += r.c4; c5 += r.c5; c6 += r.c6
-  })
+  const totalDays = Object.values(dayCounts).reduce((a, b) => a + b, 0)
+  const totalSt = WQ_STATIONS.length
   return {
-    tooltip: { trigger: 'item', formatter: '{b}：{c} 天（{d}%）' },
-    legend: { bottom: 0, icon: 'circle', itemWidth: 10, itemHeight: 10, textStyle: { fontSize: 11.5, color: '#606266' } },
+    totalDays,
+    classDayRows: WQ_CLASSES.map((c) => ({
+      k: c.k, n: c.n, color: c.color, days: dayCounts[c.k], pct: pct1(dayCounts[c.k], totalDays)
+    })),
+    classStationCounts: WQ_CLASSES.map((c) => ({
+      k: c.k, n: c.n, color: c.color, count: stationCls[c.k], pct: pct1(stationCls[c.k], totalSt)
+    })),
+    districtRows: DISTRICTS.map((d) => distMap[d] || { dist: d, total: 0, counts: {} }),
+    factorRows: (() => {
+      const list = Object.values(factor).filter((f) => f.count > 0).sort((a, b) => b.count - a.count)
+      const sum = list.reduce((a, f) => a + f.count, 0)
+      return list.map((f) => ({ ...f, pct: pct1(f.count, sum) }))
+    })()
+  }
+})
+
+const totalDays = computed(() => statsData.value.totalDays)
+const classDayRows = computed(() => statsData.value.classDayRows)
+const classStationCounts = computed(() => statsData.value.classStationCounts)
+const districtRows = computed(() => statsData.value.districtRows)
+const factorRows = computed(() => statsData.value.factorRows)
+
+/** 分站类别天数表：每站一行（优Ⅲ类 / Ⅳ / Ⅴ / 劣Ⅴ 天数与比例） */
+const statRows = computed(() => {
+  const { s, e } = statRange.value
+  const days = s && e ? listDays(s, e) : []
+  const target = statTarget.value
+  if (!days.length) return []
+  return WQ_STATIONS.map((st) => {
+    let g = 0, c4 = 0, c5 = 0, c6 = 0
+    days.forEach((d) => {
+      let cls
+      if (target === 'all') {
+        cls = 1
+        WQ_PARAMS.forEach((p) => {
+          const c = classify(p.k, dailyValue(st, p.k, d.y, d.m, d.d), st.body)
+          if (c > cls) cls = c
+        })
+      } else {
+        cls = classify(target, dailyValue(st, target, d.y, d.m, d.d), st.body)
+      }
+      if (cls <= 3) g += 1
+      else if (cls === 4) c4 += 1
+      else if (cls === 5) c5 += 1
+      else c6 += 1
+    })
+    const n = days.length
+    const pct = (v) => (n ? ((v / n) * 100).toFixed(1) : '0.0')
+    return { st, n, g, c4, c5, c6, gp: pct(g), c4p: pct(c4), c5p: pct(c5), c6p: pct(c6) }
+  })
+})
+
+function exportStats() {
+  const head = ['序号', '站名', '时段', '天数',
+    '优Ⅲ类天数', '优Ⅲ类比例', 'Ⅳ类天数', 'Ⅳ类比例', 'Ⅴ类天数', 'Ⅴ类比例', '劣Ⅴ类天数', '劣Ⅴ类比例']
+  const label = rangeLabel.value
+  const lines = statRows.value.map((r, i) => [
+    i + 1, r.st.nm, label, r.n,
+    r.g, r.gp + '%', r.c4, r.c4p + '%', r.c5, r.c5p + '%', r.c6, r.c6p + '%'
+  ])
+  downloadCsv(`水质评价统计_${statRange.value.s}_${statRange.value.e}.csv`, head, lines)
+}
+
+/* 图一：水质类别统计（站数）环图 */
+const stationPieOption = computed(() => ({
+  tooltip: { trigger: 'item', formatter: '{b}：{c} 站（{d}%）' },
+  legend: { bottom: 0, icon: 'circle', itemWidth: 10, itemHeight: 10, textStyle: { fontSize: 11.5, color: '#606266' } },
+  series: [{
+    type: 'pie',
+    radius: ['42%', '68%'],
+    center: ['50%', '44%'],
+    itemStyle: { borderColor: '#fff', borderWidth: 2 },
+    label: { fontSize: 11, color: '#606266', formatter: '{b}\n{c} 站' },
+    data: classStationCounts.value.filter((c) => c.count > 0).map((c) => ({
+      name: c.n, value: c.count, itemStyle: { color: c.color }
+    }))
+  }]
+}))
+
+/* 主要污染指标：时段内 单项最差类别劣于Ⅲ类 的站点数 */
+const pollutantRows = computed(() => {
+  const { s, e } = statRange.value
+  const days = s && e ? listDays(s, e) : []
+  if (!days.length) return []
+  const total = WQ_STATIONS.length
+  const cnt = {}
+  WQ_PARAMS.forEach((p) => { cnt[p.k] = 0 })
+  WQ_STATIONS.forEach((st) => {
+    WQ_PARAMS.forEach((p) => {
+      let worst = 1
+      for (const d of days) {
+        const c = classify(p.k, dailyValue(st, p.k, d.y, d.m, d.d), st.body)
+        if (c > worst) worst = c
+        if (worst >= 4) break
+      }
+      if (worst > 3) cnt[p.k] += 1
+    })
+  })
+  return WQ_PARAMS
+    .map((p) => ({ k: p.k, n: p.n, count: cnt[p.k], pct: pct1(cnt[p.k], total) }))
+    .filter((f) => f.count > 0)
+    .sort((a, b) => b.count - a.count)
+})
+
+/* 主要污染指标横向条形图 */
+const factorOption = computed(() => {
+  const list = pollutantRows.value
+  return {
+    grid: { left: 96, right: 40, top: 10, bottom: 24 },
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      formatter: (ps) => {
+        const f = list[ps[0].dataIndex]
+        return `${f.n}：${f.count} 站（${f.pct}%）`
+      }
+    },
+    xAxis: { type: 'value', axisLine: { show: false }, axisTick: { show: false }, splitLine: { lineStyle: { color: '#f0f2f5' } }, axisLabel: { fontSize: 11, color: '#606266' } },
+    yAxis: { type: 'category', data: list.map((f) => f.n).reverse(), axisLine: { lineStyle: { color: '#dcdfe6' } }, axisTick: { show: false }, axisLabel: { fontSize: 11, color: '#606266' } },
     series: [{
-      type: 'pie',
-      radius: ['42%', '68%'],
-      center: ['50%', '44%'],
-      itemStyle: { borderColor: '#fff', borderWidth: 2 },
-      label: { fontSize: 11, color: '#606266', formatter: '{b}\n{d}%' },
-      data: [
-        { name: '优Ⅲ类', value: good, itemStyle: { color: '#2E9BE8' } },
-        { name: 'Ⅳ类', value: c4, itemStyle: { color: '#F4D03F' } },
-        { name: 'Ⅴ类', value: c5, itemStyle: { color: '#FB7D45' } },
-        { name: '劣Ⅴ类', value: c6, itemStyle: { color: '#E8402F' } }
-      ].filter((x) => x.value > 0)
+      type: 'bar',
+      data: list.map((f) => f.count).reverse(),
+      barMaxWidth: 16,
+      itemStyle: { color: '#017de4', borderRadius: [0, 2, 2, 0] },
+      label: { show: true, position: 'right', fontSize: 11, color: '#5b6b7b' }
     }]
   }
 })
 
-/* 图二：分行政区 优Ⅲ类比例（本期 vs 上年同期） */
-const barOption = computed(() => {
-  const dists = [...new Set(statRows.value.map((r) => r.st.dist))]
-  const rate = (list) => {
-    const g = list.reduce((a, r) => a + r.g, 0)
-    const n = list.reduce((a, r) => a + r.n, 0)
-    return n ? Number(((g / n) * 100).toFixed(1)) : 0
-  }
+/* 分区水质状况：按行政区统计站点数、优良站点、优良率、主要类别 */
+const districtStatusRows = computed(() => {
+  return districtRows.value
+    .filter((d) => d.total > 0)
+    .map((d) => {
+      const good = (d.counts[1] || 0) + (d.counts[2] || 0) + (d.counts[3] || 0)
+      let mainK = 1
+      let mainN = -1
+      for (let k = 1; k <= 6; k++) {
+        const n = d.counts[k] || 0
+        if (n > mainN) { mainN = n; mainK = k }
+      }
+      return { dist: d.dist, total: d.total, good, rate: pct1(good, d.total), mainCls: WQ_CLASS_MAP[mainK].n }
+    })
+    .sort((a, b) => parseFloat(b.rate) - parseFloat(a.rate))
+})
+
+/* 分区水质状况：各行政区优良率柱状图 */
+const districtBarOption = computed(() => {
+  const list = districtStatusRows.value
   return {
-    grid: { left: 46, right: 16, top: 34, bottom: 46 },
-    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (v) => v + '%' },
-    legend: { top: 0, icon: 'roundRect', itemWidth: 10, itemHeight: 10, textStyle: { fontSize: 11.5, color: '#606266' } },
+    grid: { left: 40, right: 10, top: 26, bottom: 58 },
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      formatter: (ps) => {
+        const d = list[ps[0].dataIndex]
+        return `${d.dist}<br/>站点数：${d.total}　优良站点：${d.good}<br/>优良率：${d.rate}%　主要类别：${d.mainCls}`
+      }
+    },
     xAxis: {
       type: 'category',
-      data: dists,
+      data: list.map((d) => d.dist),
       axisTick: { show: false },
       axisLine: { lineStyle: { color: '#dcdfe6' } },
-      axisLabel: { fontSize: 11, color: '#606266', interval: 0, rotate: dists.length > 8 ? 30 : 0 }
+      axisLabel: { fontSize: 11, color: '#606266', interval: 0, rotate: list.length > 8 ? 30 : 0 }
     },
     yAxis: {
       type: 'value',
@@ -505,35 +727,16 @@ const barOption = computed(() => {
       splitLine: { lineStyle: { color: '#f0f2f5' } },
       axisLabel: { fontSize: 11, color: '#606266' }
     },
-    series: [
-      {
-        name: '本期',
-        type: 'bar',
-        barMaxWidth: 18,
-        itemStyle: { color: '#017de4', borderRadius: [2, 2, 0, 0] },
-        data: dists.map((d) => rate(statRows.value.filter((r) => r.st.dist === d)))
-      },
-      {
-        name: '上年同期',
-        type: 'bar',
-        barMaxWidth: 18,
-        itemStyle: { color: '#b9c3cf', borderRadius: [2, 2, 0, 0] },
-        data: dists.map((d) => rate(lastYearRows.value.filter((r) => r.st.dist === d)))
-      }
-    ]
+    series: [{
+      name: '优良率',
+      type: 'bar',
+      data: list.map((d) => Number(d.rate)),
+      barWidth: '62%',
+      itemStyle: { color: '#017de4', borderRadius: [2, 2, 0, 0] },
+      label: { show: true, position: 'top', fontSize: 10.5, color: '#5b6b7b', formatter: '{c}%' }
+    }]
   }
 })
-
-function exportStats() {
-  const head = ['序号', '站名', '时段', '天数',
-    '优Ⅲ类天数', '优Ⅲ类比例', 'Ⅳ类天数', 'Ⅳ类比例', 'Ⅴ类天数', 'Ⅴ类比例', '劣Ⅴ类天数', '劣Ⅴ类比例']
-  const label = `${statRange.value.s} 至 ${statRange.value.e}`
-  const lines = statRows.value.map((r, i) => [
-    i + 1, r.st.nm, label, r.n,
-    r.g, r.gp + '%', r.c4, r.c4p + '%', r.c5, r.c5p + '%', r.c6, r.c6p + '%'
-  ])
-  downloadCsv(`水质评价统计_${statRange.value.s}_${statRange.value.e}.csv`, head, lines)
-}
 
 /* ============ 放江影响（日历表） ============ */
 const PUMP_BODIES = [
@@ -895,6 +1098,25 @@ function exportAssign() {
 .wq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .wq-note { margin-top: 10px; font-size: 12px; color: #93a4b5; line-height: 1.7; }
 .stat-tbl { width: auto; margin: 0 auto; }
+.stat-tbl.wide { width: 100%; }
+.stat-tbl tr.tot td { background: #f7f9fc; border-top: 2px solid #e4e9f0; }
+.q-sep { color: #93a4b5; font-size: 12px; }
+
+/* 评价统计：左图右表 块 */
+.stat-blk { margin-top: 12px; }
+.sb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0; align-items: stretch; }
+.sb-chart { padding: 8px 12px; border-right: 1px solid #eef2f6; min-width: 0; }
+.sb-table { padding: 8px 12px; overflow: auto; display: flex; align-items: center; justify-content: center; }
+.sb-table .stat-tbl { width: 100%; }
+
+/* 评价统计：测站数量卡片 */
+.stc-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+.stc { background: #fff; border: 1px solid var(--bnd); border-radius: 4px; padding: 10px 12px; }
+.stc .k { font-size: 12px; color: #7f8a99; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.stc .v { font-size: 22px; font-weight: 700; color: #17324a; line-height: 1.5; }
+.stc .v small { font-size: 12px; font-weight: 400; color: #93a4b5; margin-left: 3px; }
+.stc .d { font-size: 11.5px; color: #93a4b5; }
+.dotb { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
 /* 时段统计表 */
 .stat2 { table-layout: fixed; }
 

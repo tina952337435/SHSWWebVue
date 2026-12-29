@@ -1,73 +1,8 @@
 <template>
   <div class="ewt">
-    <div class="ewt-tabs">
-      <span v-for="t in TABS" :key="t.k" :class="{ on: cur === t.k }" @click="cur = t.k">{{ t.n }}</span>
-    </div>
-
     <div class="ewt-body">
-      <!-- ============ 人工上报 ============ -->
-      <div v-show="cur === 'submit'" class="wq-pane">
-        <div class="io-cond">
-          <div class="io-fld">
-            <label>监测单位</label>
-            <select v-model="unit" style="width: 150px">
-              <option value="">全部单位</option>
-              <option v-for="u in MONITOR_UNITS" :key="u" :value="u">{{ u }}</option>
-            </select>
-          </div>
-          <div class="io-fld" style="margin-left: 12px">
-            <label>上报状态</label>
-            <div class="sc-tabs">
-              <span class="sc-item" :class="{ on: status === '' }" @click="status = ''">全部</span>
-              <span v-for="s in REPORT_STATUSES" :key="s" class="sc-item" :class="{ on: status === s }" @click="status = s">{{ s }}</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="wq-body">
-          <div class="card">
-            <div class="ew-toolbar">
-              <span class="ew-tip">9 区 · 443 个人工断面 · 月度上报（汇交月 2026-10）· 当前筛选 {{ filteredReports.length }} 条</span>
-              <span class="ew-ops">
-                <button class="btn-line" type="button" @click="downloadTemplate">下载模板</button>
-                <button class="btn-line" type="button" @click="fileRef.click()">上传数据</button>
-                <input ref="fileRef" type="file" accept=".csv,.xlsx,.xls" style="display:none" @change="onUpload" />
-                <ExportButton @export="exportReports" />
-              </span>
-            </div>
-            <div class="bd">
-              <table class="dt">
-                <thead>
-                  <tr>
-                    <th style="width:56px">序号</th>
-                    <th>断面</th>
-                    <th>河道</th>
-                    <th>监测单位</th>
-                    <th style="width:110px">上报状态</th>
-                    <th style="width:120px">操作</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="(r, i) in filteredReports" :key="r.id">
-                    <td>{{ i + 1 }}</td>
-                    <td class="nm"><b>{{ r.nm }}</b><span class="sub">{{ r.code }}</span></td>
-                    <td>{{ r.riv }}</td>
-                    <td>{{ r.unit }}</td>
-                    <td><span class="st-badge" :class="statusKey(r.status)">{{ r.status }}</span></td>
-                    <td><button class="btn-line" type="button" @click="openReport(r)">查看/填报</button></td>
-                  </tr>
-                  <tr v-if="!filteredReports.length">
-                    <td colspan="6" class="empty">暂无记录</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </div>
-
       <!-- ============ 数据审查（照客户老系统：左测站树 + 右指标级审核表） ============ -->
-      <div v-show="cur === 'audit'" class="wq-pane audit-pane">
+      <div class="wq-pane audit-pane">
         <div class="audit-top">
           <div class="at-f">
             <label>查询时间</label>
@@ -151,7 +86,12 @@
                     <td v-for="p in AUDIT_PARAMS" :key="p.k" class="pc">
                       <label class="pcw">
                         <input type="checkbox" :checked="!!sel[cellKey(r, p.k)]" @change="toggleCell(r, p.k, $event.target.checked)" />
-                        <span class="val" :title="`${p.n}：${r.values[p.k]}`">{{ r.values[p.k] }}</span>
+                        <span
+                          class="val"
+                          :class="{ out: outOfRange(r, p.k) }"
+                          :title="cellTitle(r, p)"
+                          @click.prevent.stop="openCheck(r, p)"
+                        >{{ r.values[p.k] }}</span>
                         <i class="corner" :class="cornerKey(r, p.k)"></i>
                       </label>
                     </td>
@@ -165,79 +105,50 @@
           </section>
         </div>
       </div>
+    </div>
 
-      <!-- ============ 汇交任务 ============ -->
-      <div v-show="cur === 'task'" class="wq-pane">
-        <div class="wq-body">
-          <div class="card">
-            <div class="hd">汇交任务流程管理</div>
-            <div class="bd">
-              <table class="dt">
+    <!-- 越界值点击弹窗：查看过程线 + 修改数值 + 确认正常/异常 -->
+    <div v-if="check.open" class="ck-mask" @click.self="check.open = false">
+      <div class="ck-pop">
+        <div class="ck-hd">
+          <b>{{ check.p ? check.p.n : '' }}</b>
+          <button class="ck-x" type="button" title="关闭" @click="check.open = false">×</button>
+        </div>
+        <div class="ck-body">
+          <div class="ck-left">
+            <div class="ck-time">
+              <span>查询时间：</span>
+              <span class="ck-time-box">{{ check.range.s }} 00:00 至 {{ check.range.e }} 00:00</span>
+            </div>
+            <div class="ck-tbl-wrap">
+              <table class="ck-tbl">
                 <thead>
-                  <tr>
-                    <th style="width:60px">序号</th>
-                    <th>任务类型</th>
-                    <th>汇交月</th>
-                    <th style="width:220px">上报进度</th>
-                    <th style="width:90px">状态</th>
-                    <th style="width:220px">操作</th>
-                  </tr>
+                  <tr><th style="width:44px"><input type="checkbox" :checked="checkAll" @change="toggleCheckAll($event.target.checked)" /></th><th>时间</th><th>数值</th></tr>
                 </thead>
                 <tbody>
-                  <tr v-for="(t, i) in tasks" :key="t.id">
-                    <td>{{ i + 1 }}</td>
-                    <td class="nm"><b>{{ t.type }}</b></td>
-                    <td>{{ t.month }}</td>
-                    <td>
-                      <div class="prog"><i :style="{ width: (t.done / t.total * 100) + '%' }"></i></div>
-                      <span class="prog-txt">{{ t.done }} / {{ t.total }} 站</span>
-                    </td>
-                    <td><span class="st-badge" :class="taskStatusKey(t.status)">{{ t.status }}</span></td>
-                    <td>
-                      <button v-if="t.status !== '已完成'" class="btn-line" type="button" @click="confirmTask(t.id)">确认汇交</button>
-                      <button v-if="t.status !== '已完成'" class="btn-line gray" type="button" @click="returnTask(t.id)">退回</button>
-                      <button class="btn-line gray" type="button" @click="openLog(t)">日志</button>
-                    </td>
+                  <tr v-for="row in check.rows" :key="row.rec.id" :class="{ on: row.checked }">
+                    <td><input type="checkbox" v-model="row.checked" /></td>
+                    <td class="tm">{{ row.rec.time }}:00</td>
+                    <td><input v-model.number="row.val" class="ck-val" type="number" step="any" /></td>
                   </tr>
                 </tbody>
               </table>
-              <div class="wq-note">汇交前数据可修改，汇交确认后日均统计结果入库并锁定；未到报站点次日自动提醒（监管）。</div>
+            </div>
+            <div class="ck-remark">
+              <span>备注：</span>
+              <textarea v-model="check.remark" rows="3"></textarea>
             </div>
           </div>
+          <div class="ck-right">
+            <BarChart :option="checkChart" :height="330" />
+          </div>
+        </div>
+        <div class="ck-foot">
+          <button class="ck-btn" type="button" @click="confirmCheck('audited')">确认正常</button>
+          <button class="ck-btn warn" type="button" @click="confirmCheck('rejected')">确认异常</button>
         </div>
       </div>
     </div>
-
-    <!-- 上报数据查看/填报 -->
-    <el-dialog v-model="dlg.open" :title="dlg.report ? dlg.report.nm + ' · 水质监测数据' : ''" width="720px" append-to-body>
-      <div v-if="dlg.report" class="rp-form">
-        <div class="rp-meta">
-          <span>站码：{{ dlg.report.code }}</span>
-          <span>河道：{{ dlg.report.riv }}</span>
-          <span>监测单位：{{ dlg.report.unit }}</span>
-          <span>汇交月：{{ dlg.report.month }}</span>
-        </div>
-        <div class="rp-grid">
-          <label v-for="p in WQ_PARAMS" :key="p.k" class="rp-f">
-            <span>{{ p.n }}<template v-if="p.unit">（{{ p.unit }}）</template></span>
-            <input v-model.number="dlg.report.values[p.k]" type="number" step="any" />
-          </label>
-        </div>
-        <div class="wq-note">数据修改会自动标记并留日志；提交上报后进入待审核队列。</div>
-      </div>
-      <template #footer>
-        <button class="btn-line" type="button" @click="dlg.open = false">取消</button>
-        <button class="btn-line" type="button" @click="saveReport">保存</button>
-        <button class="btn-line" type="button" style="background:#017de4;color:#fff;border-color:#017de4" @click="submitReport">提交上报</button>
-      </template>
-    </el-dialog>
-
-    <!-- 汇交日志 -->
-    <el-dialog v-model="logDlg.open" title="汇交日志" width="520px" append-to-body>
-      <div class="log-list">
-        <div v-for="(l, i) in logDlg.logs" :key="i" class="log-item"><span class="log-dot"></span>{{ l }}</div>
-      </div>
-    </el-dialog>
 
     <!-- 审查规则 -->
     <el-dialog v-model="rulesOpen" title="审查规则（自动初审）" width="660px" append-to-body>
@@ -263,70 +174,13 @@
 import { ref, computed, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import ExportButton from '@/components/ExportButton.vue'
+import BarChart from '@/components/BarChart.vue'
 import { downloadCsv } from '@/utils/csv'
-import { WQ_PARAMS } from '@/data/waterQuality'
+import { WQ_STATIONS, WQ_PARAMS, seriesOf, niceAxis } from '@/data/waterQuality'
 import {
-  MONITOR_UNITS, reports, records, statusOf, rules, tasks, persist, updateReport,
-  updateTask, autoAudit, AUDIT_PARAMS
+  records, statusOf, rules, persist, autoAudit, AUDIT_PARAMS, addAuditLog
 } from '@/store/waterAudit'
-
-const TABS = [
-  { k: 'submit', n: '人工上报' },
-  { k: 'audit', n: '数据审查' },
-  { k: 'task', n: '汇交任务' }
-]
-const cur = ref('submit')
-const REPORT_STATUSES = ['待上报', '已上报', '已退回', '已审核']
-
-const unit = ref('')
-const status = ref('')
-
-const filteredReports = computed(() => reports.value.filter((r) => {
-  if (unit.value && r.unit !== unit.value) return false
-  if (status.value && r.status !== status.value) return false
-  return true
-}))
-
-function statusKey(s) {
-  return { 待上报: 'gray', 已上报: 'blue', 已退回: 'purple', 已审核: 'green' }[s] || 'gray'
-}
-function taskStatusKey(s) {
-  return { 进行中: 'blue', 待确认: 'teal', 已完成: 'green', 已退回: 'purple' }[s] || 'gray'
-}
-
-/* ============ 人工上报 ============ */
-const fileRef = ref(null)
-function downloadTemplate() {
-  const head = ['站码', '断面', '河道', '监测单位', '监测日期', ...WQ_PARAMS.map((p) => p.n + (p.unit ? `(${p.unit})` : ''))]
-  const lines = reports.value.map((r) => [r.code, r.nm, r.riv, r.unit, r.month + '-15', ...WQ_PARAMS.map((p) => r.values[p.k])])
-  downloadCsv('水质人工监测上报模板.csv', head, lines)
-}
-function onUpload() {
-  const n = reports.value.filter((r) => r.status === '待上报').length
-  reports.value = reports.value.map((r) => (r.status === '待上报' ? { ...r, status: '已上报' } : r))
-  persist()
-  ElMessage.success(`已解析并上传 ${n} 条数据，等待审核`)
-  fileRef.value.value = ''
-}
-function exportReports() {
-  const head = ['序号', '断面', '站码', '河道', '监测单位', '上报状态']
-  const lines = filteredReports.value.map((r, i) => [i + 1, r.nm, r.code, r.riv, r.unit, r.status])
-  downloadCsv('水质人工监测上报.csv', head, lines)
-}
-
-/* ============ 查看/填报 ============ */
-const dlg = ref({ open: false, report: null })
-function openReport(r) { dlg.value = { open: true, report: { ...r, values: { ...r.values } } } }
-function saveReport() {
-  updateReport(dlg.value.report.id, { values: dlg.value.report.values, modified: true, log: [...(dlg.value.report.log || []), '人工修改数据'] })
-  ElMessage.success('已保存')
-  dlg.value.open = false
-}
-function submitReport() {
-  updateReport(dlg.value.report.id, { values: dlg.value.report.values, status: '已上报', modified: false, log: [...(dlg.value.report.log || []), '提交上报'] })
-  ElMessage.success('已提交上报，进入待审核')
-  dlg.value.open = false
-}
+import { loadSavedRules, ruleOf, isOutOfRange } from '@/utils/verifyRules'
 
 /* ============ 数据审查（照老系统：左测站树 + 指标级勾选审核） ============ */
 const qStart = ref('2026-10-26T00:00')
@@ -618,18 +472,140 @@ function exportAudit() {
   downloadCsv('水质数据审核.csv', head, lines)
 }
 
-/* ============ 汇交任务 ============ */
-const logDlg = ref({ open: false, logs: [] })
-function confirmTask(id) {
-  updateTask(id, { status: '已完成', log: [...(tasks.value.find((t) => t.id === id)?.log || []), '汇交成果确认，日均统计结果入库并锁定'] })
-  ElMessage.success('已确认汇交')
+/* ============ 校验规则：越界标黄 + 数值点击弹窗 ============ */
+const savedRules = ref(loadSavedRules())
+const ruleOfCell = (r, k) => ruleOf(savedRules.value, r.code, AUDIT_PARAMS.find((p) => p.k === k) || { k })
+const outOfRange = (r, k) => isOutOfRange(r.values[k], ruleOfCell(r, k))
+function cellTitle(r, p) {
+  const rule = ruleOfCell(r, p.k)
+  const parts = [`${p.n}：${r.values[p.k]}`]
+  if (rule.lower != null) parts.push(`下限 ${rule.lower}`)
+  if (rule.upper != null) parts.push(`上限 ${rule.upper}`)
+  parts.push('点击修改/审核')
+  return parts.join(' · ')
 }
-function returnTask(id) {
-  updateTask(id, { status: '已退回', log: [...(tasks.value.find((t) => t.id === id)?.log || []), '汇交成果退回'] })
-  ElMessage.warning('已退回')
+
+const check = ref({
+  open: false, code: '', p: null, rows: [], remark: '', range: { s: '', e: '' }
+})
+const checkAll = computed(() => check.value.rows.length > 0 && check.value.rows.every((x) => x.checked))
+function toggleCheckAll(v) { check.value.rows.forEach((x) => { x.checked = v }) }
+
+function openCheck(r, p) {
+  const list = records.value
+    .filter((x) => x.code === r.code)
+    .sort((a, b) => (a.date < b.date ? -1 : 1))
+  check.value = {
+    open: true,
+    code: r.code,
+    p,
+    rows: list.map((x) => ({ rec: x, val: x.values[p.k], checked: x.id === r.id })),
+    remark: '',
+    range: { s: list[0]?.date || '', e: list[list.length - 1]?.date || '' }
+  }
 }
-function openLog(t) {
-  logDlg.value = { open: true, logs: t.log || [] }
+
+const checkChart = computed(() => {
+  const c = check.value
+  if (!c.open || !c.p || !c.code) return {}
+  const st = WQ_STATIONS.find((s) => s.code === c.code)
+  if (!st) return {}
+  const rule = ruleOfCell({ code: c.code }, c.p.k)
+  // 过程线：该站该指标近 30 天逐日均值
+  const range = c.p && ['ph', 'do', 'codmn', 'nh3', 'tp', 'tn'].includes(c.p.k)
+    ? seriesOf(st, c.p.k, 'day', '2026-10-05', '2026-11-05')
+    : c.rows.map((row) => ({ label: row.rec.date, avg: Number(row.val) }))
+  const vals = range.map((x) => x.avg)
+  const allVals = [...vals]
+  if (rule.upper != null) allVals.push(rule.upper)
+  if (rule.lower != null) allVals.push(rule.lower)
+  const yRange = allVals.length ? niceAxis(allVals) : { min: 0, max: 10, interval: 2 }
+  const mkLabel = (v, txt, color) => ({
+    silent: true, symbol: 'none',
+    lineStyle: { color, type: 'dashed', width: 1.2 },
+    label: { formatter: txt, position: 'insideEndTop', color, fontSize: 10.5 },
+    data: [{ yAxis: v }]
+  })
+  const markLines = []
+  if (rule.upper != null) markLines.push(mkLabel(rule.upper, `上限 ${rule.upper}`, '#e08a2e'))
+  if (rule.lower != null) markLines.push(mkLabel(rule.lower, `下限 ${rule.lower}`, '#26a869'))
+  // 记录点（可编辑值）
+  const recPoints = c.rows.map((row) => ({ coord: [row.rec.date, Number(row.val)] }))
+  return {
+    grid: { left: 46, right: 22, top: 30, bottom: 32 },
+    tooltip: { trigger: 'axis' },
+    xAxis: {
+      type: 'category',
+      data: range.map((x) => x.label),
+      axisTick: { show: false },
+      axisLine: { lineStyle: { color: '#dcdfe6' } },
+      axisLabel: { fontSize: 10.5, color: '#606266', interval: 4, hideOverlap: true }
+    },
+    yAxis: {
+      type: 'value',
+      min: yRange.min,
+      max: yRange.max,
+      interval: yRange.interval,
+      axisLine: { show: false },
+      axisTick: { show: false },
+      splitLine: { lineStyle: { color: '#f0f2f5' } },
+      axisLabel: { fontSize: 10.5, color: '#606266' }
+    },
+    series: [{
+      name: '数值',
+      type: 'line',
+      smooth: 0.2,
+      symbol: 'circle',
+      symbolSize: 4,
+      data: vals,
+      lineStyle: { color: '#4a7fd4', width: 1.8 },
+      itemStyle: { color: '#4a7fd4' },
+      markLine: markLines.length ? {
+        silent: true,
+        symbol: 'none',
+        lineStyle: { type: 'dashed', width: 1.2 },
+        data: markLines.flatMap((m) => m.data.map((d) => ({ ...d, label: m.label, lineStyle: m.lineStyle })))
+      } : undefined,
+      markPoint: recPoints.length ? {
+        symbol: 'pin',
+        symbolSize: 34,
+        itemStyle: { color: '#2f6fd0' },
+        label: { fontSize: 10, color: '#fff', formatter: (p) => String(p.value) },
+        data: recPoints.map((pt) => ({ coord: pt.coord, value: pt.coord[1] }))
+      } : undefined
+    }]
+  }
+})
+
+function confirmCheck(status) {
+  const c = check.value
+  const targets = c.rows.filter((x) => x.checked)
+  if (!targets.length) { ElMessage.warning('请先勾选要处理的数值'); return }
+  targets.forEach((row) => {
+    const rec = row.rec
+    const oldVal = rec.values[c.p.k]
+    const changed = row.val != null && row.val !== '' && row.val !== oldVal
+    if (changed) {
+      rec.log = [...rec.log, `${rec.time} ${c.p.n}：${oldVal} → ${row.val}${c.remark ? '（' + c.remark + '）' : ''}`]
+      rec.values = { ...rec.values, [c.p.k]: row.val }
+    }
+    rec.audit = { ...rec.audit, [c.p.k]: status }
+    if (c.remark) rec.log = [...rec.log, `${rec.time} ${c.p.n} 人工${status === 'audited' ? '确认正常' : '确认异常'}：${c.remark}`]
+    // 写入审核日志（修改数值 或 确认异常 或 有备注 时记录）
+    if (changed || status === 'rejected' || c.remark) {
+      addAuditLog({
+        code: rec.code,
+        nm: rec.nm,
+        time: `${rec.time}:00`,
+        item: c.p.n,
+        before: changed ? String(oldVal) : '',
+        after: changed ? String(row.val) : '',
+        remark: c.remark || (status === 'rejected' ? '确认异常' : '确认正常')
+      })
+    }
+  })
+  ElMessage.success(status === 'audited' ? '已确认正常' : '已标记异常')
+  c.open = false
 }
 </script>
 
@@ -742,6 +718,74 @@ function openLog(t) {
 .st-pill.gray { background: #9aa3ad; }
 .st-pill.green { background: #26a869; }
 .st-pill.purple { background: #7b6bc4; }
+
+/* 越界标黄 */
+.pcw .val { cursor: pointer; }
+.pcw .val.out { background: #fff3c4; color: #8a6d1a; border-radius: 3px; padding: 1px 4px; }
+.pcw .val.out:hover { background: #ffecb0; }
+
+/* 数值点击弹窗（风格同地图站点弹窗） */
+.ck-mask {
+  position: fixed; inset: 0; z-index: 2000;
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px; background: rgba(13, 35, 58, .3);
+}
+.ck-pop {
+  width: 1000px; height: 560px; max-width: 96%; max-height: 90vh;
+  background: #fff; border-radius: 5px;
+  box-shadow: 0 12px 42px rgba(13, 35, 58, .28);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.ck-hd {
+  flex: none; display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 20px; color: #fff;
+  background: linear-gradient(135deg, #1c86e8, #005db8);
+}
+.ck-hd b { font-size: 17px; font-weight: 700; }
+.ck-x {
+  width: 28px; height: 28px; padding: 0; border: 1px solid rgba(255, 255, 255, .5);
+  border-radius: 50%; background: rgba(255, 255, 255, .12); color: #fff;
+  font-size: 18px; line-height: 1; cursor: pointer;
+}
+.ck-x:hover { background: rgba(255, 255, 255, .28); }
+.ck-body { flex: 1; min-height: 0; display: flex; gap: 16px; padding: 14px 20px 6px; }
+.ck-left { width: 360px; flex: none; display: flex; flex-direction: column; min-height: 0; }
+.ck-time { flex: none; display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: #5b6b7b; margin-bottom: 8px; }
+.ck-time-box {
+  flex: 1; height: 30px; line-height: 30px; padding: 0 10px;
+  border: 1px solid #dcdfe6; border-radius: 3px; background: #fff; font-size: 12.5px; color: #303133;
+}
+.ck-tbl-wrap { flex: 1; min-height: 0; overflow: auto; border: 1px solid #eef2f6; border-radius: 3px; }
+.ck-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.ck-tbl th {
+  position: sticky; top: 0; z-index: 1;
+  background: #f5f9ff; color: #5b6b7b; font-weight: 600;
+  padding: 7px 8px; border-bottom: 1px solid #e6ecf4; text-align: center;
+}
+.ck-tbl td { padding: 6px 8px; border-bottom: 1px solid #f2f5f9; text-align: center; }
+.ck-tbl tr.on { background: #f2f8ff; }
+.ck-tbl td.tm { color: #5b6b7b; white-space: nowrap; }
+.ck-val {
+  width: 110px; height: 28px; border: 1px solid #dcdfe6; border-radius: 3px;
+  padding: 0 8px; font-size: 13px; text-align: left; outline: none;
+}
+.ck-val:focus { border-color: #017de4; }
+.ck-remark { flex: none; display: flex; gap: 6px; margin-top: 10px; font-size: 12.5px; color: #5b6b7b; }
+.ck-remark textarea {
+  flex: 1; border: 1px solid #dcdfe6; border-radius: 3px; padding: 6px 8px;
+  font-size: 12.5px; font-family: inherit; resize: none; outline: none;
+}
+.ck-remark textarea:focus { border-color: #017de4; }
+.ck-right { flex: 1; min-width: 0; display: flex; align-items: center; }
+.ck-right > * { width: 100%; }
+.ck-foot { flex: none; display: flex; justify-content: flex-end; gap: 10px; padding: 8px 20px 16px; }
+.ck-btn {
+  height: 32px; padding: 0 18px; border: none; border-radius: 3px;
+  background: #2f80ed; color: #fff; font-size: 13px; cursor: pointer;
+}
+.ck-btn:hover { background: #1c6fd8; }
+.ck-btn.warn { background: #2f80ed; }
+.ck-btn.warn:hover { background: #1c6fd8; }
 .wq-body { padding: 0 12px; }
 .wq-note { margin-top: 10px; font-size: 12px; color: #93a4b5; line-height: 1.7; }
 .wq-rule-hint { font-size: 12px; color: #93a4b5; }

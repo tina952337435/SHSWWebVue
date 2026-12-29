@@ -57,6 +57,10 @@ function arcgisStatic() {
   }
 }
 
+// 老系统（swzz）内网地址：通过同域反代把老系统页面嵌入新系统（解决 X-Frame-Options 跨域限制）
+// 可用环境变量 SWZZ_ORIGIN 覆盖，例如 SWZZ_ORIGIN=http://10.91.3.242:9090
+const SWZZ_ORIGIN = process.env.SWZZ_ORIGIN || 'http://10.91.3.242:9090'
+
 // 演示版：无接口，不配置任何代理，数据全部前端内置
 export default defineConfig({
   plugins: [vue(), arcgisStatic()],
@@ -68,7 +72,25 @@ export default defineConfig({
   },
   server: {
     port: 5176,
-    open: true
+    open: true,
+    proxy: {
+      // 老系统静态页面与资源（/swzzWeb/...）→ 内网，并去掉 X-Frame-Options 以便 iframe 嵌入
+      '/swzzWeb': {
+        target: SWZZ_ORIGIN,
+        changeOrigin: true,
+        configure(proxy) {
+          proxy.on('proxyRes', (proxyRes) => {
+            delete proxyRes.headers['x-frame-options']
+            delete proxyRes.headers['content-security-policy']
+          })
+        }
+      },
+      // 老系统接口（/swzz/...）→ 内网
+      '/swzz/': {
+        target: SWZZ_ORIGIN,
+        changeOrigin: true
+      }
+    }
   },
   build: {
     outDir: 'dist',

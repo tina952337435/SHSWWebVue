@@ -40,6 +40,36 @@
           @error="onTileError"
         />
 
+        <!-- 河道分断面着色：用 SHSWZZModeRiver2000.json 的真实河道段多边形，按该河最近断面类别色填充 -->
+        <g v-if="riverPolys.length" class="river-layer" pointer-events="none">
+          <path
+            v-for="p in riverPolys"
+            :key="p.key"
+            :d="p.d"
+            :fill="p.color"
+            fill-opacity=".62"
+            :stroke="p.color"
+            stroke-opacity=".85"
+            :stroke-width="0.6 * uK"
+            stroke-linejoin="round"
+          />
+        </g>
+
+        <!-- 兜底：没有真实矢量数据的河道用示意线 -->
+        <g v-if="riverSegs.length" class="river-layer" pointer-events="none">
+          <path
+            v-for="p in riverSegs"
+            :key="p.color"
+            :d="p.d"
+            fill="none"
+            :stroke="p.color"
+            :stroke-width="2.4 * uK"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            opacity=".8"
+          />
+        </g>
+
         <!-- 全部站点直接上图（不做聚合） -->
         <g
           v-for="(d, i) in dots"
@@ -180,6 +210,8 @@
           <div class="gl-row"><i class="s-auto"></i><span class="gl-nm">自动</span><span class="gl-cnt" style="color:#0f9d95">{{ clsTypeCounts.auto }}</span></div>
           <div class="gl-row"><i class="s-manual"></i><span class="gl-nm">人工</span><span class="gl-cnt" style="color:#017de4">{{ clsTypeCounts.manual }}</span></div>
           <div class="gl-row"><i class="s-fault">×</i><span class="gl-nm">故障</span><span class="gl-cnt" style="color:#909399">{{ clsTypeCounts.fault }}</span></div>
+          <div class="gl-grp">河道</div>
+          <div class="gl-row"><i class="s-river"></i><span class="gl-nm">按关联断面类别着色</span></div>
         </div>
       </div>
 
@@ -219,62 +251,80 @@
     <aside v-show="panelOpen" class="gis-side">
       <div class="side-hd">
         <b>断面明细</b>
-        <span class="cnt">共 {{ filtered.length }} 站</span>
+        <span class="hd-ops"><ExportButton @export="exportList" /></span>
+      </div>
+
+      <div class="side-overview">
+        <div class="so-hd" @click="summaryOpen = !summaryOpen">
+          <span class="so-ico">≈</span>
+          <span class="so-t">综合情况</span>
+          <span class="so-ar" :class="{ open: summaryOpen }"></span>
+        </div>
+        <div v-show="summaryOpen">
+          <p class="sum-lead">
+            全市
+            <button type="button" class="sum-num" @click="openSummary('all')">{{ summary.total }}</button>个水质站，
+            <button type="button" class="sum-num" @click="openSummary('auto')">{{ summary.auto }}</button>个自动站，
+            <button type="button" class="sum-num" @click="openSummary('manual')">{{ summary.manual }}</button>个人工站，
+            超Ⅲ类水质
+            <button type="button" class="sum-num" @click="openSummary('over')">{{ summary.over }}</button>个，
+            低于等于Ⅲ类
+            <button type="button" class="sum-num" @click="openSummary('good')">{{ summary.good }}</button>个。
+          </p>
+        </div>
       </div>
 
       <div class="side-filters">
         <div class="filter-head">
           <span class="ft">筛选条件</span>
           <span class="fr" @click="resetFilters">重置</span>
+          <span class="fr fold" @click="filterOpen = !filterOpen">{{ filterOpen ? '收起 ▴' : '展开 ▾' }}</span>
         </div>
 
-        <!-- 场景：一级 -->
-        <div class="f-row">
-          <span class="f-lb">场景</span>
-          <div class="f-opts">
-            <span class="opt all" :class="{ on: !filters.scene }" @click="setScene('')">全部</span>
-            <span
-              v-for="sc in WQ_SCENES"
-              :key="sc.k"
-              class="opt"
-              :class="{ on: filters.scene === sc.k }"
-              @click="setScene(sc.k)"
-            >{{ sc.n }}</span>
+        <div v-show="filterOpen">
+          <!-- 场景：一级 -->
+          <div class="f-row">
+            <span class="f-lb">场景</span>
+            <div class="f-opts">
+              <span class="opt all" :class="{ on: !filters.scene }" @click="setScene('')">全部</span>
+              <span
+                v-for="sc in WQ_SCENES"
+                :key="sc.k"
+                class="opt"
+                :class="{ on: filters.scene === sc.k }"
+                @click="setScene(sc.k)"
+              >{{ sc.n }}</span>
+            </div>
           </div>
-        </div>
-        <!-- 场景：二级（选中带子项的场景才出现） -->
-        <div v-if="curSubs.length" class="f-row f-row--sub">
-          <span class="f-lb">↳</span>
-          <div class="f-opts">
-            <span class="opt all" :class="{ on: !filters.sub }" @click="filters.sub = ''">全部</span>
-            <span
-              v-for="sb in curSubs"
-              :key="sb.k"
-              class="opt"
-              :class="{ on: filters.sub === sb.k }"
-              @click="filters.sub = sb.k"
-            >{{ sb.n }}</span>
+          <!-- 场景：二级（选中带子项的场景才出现） -->
+          <div v-if="curSubs.length" class="f-row f-row--sub">
+            <span class="f-lb">↳</span>
+            <div class="f-opts">
+              <span class="opt all" :class="{ on: !filters.sub }" @click="filters.sub = ''">全部</span>
+              <span
+                v-for="sb in curSubs"
+                :key="sb.k"
+                class="opt"
+                :class="{ on: filters.sub === sb.k }"
+                @click="filters.sub = sb.k"
+              >{{ sb.n }}</span>
+            </div>
           </div>
-        </div>
 
-        <div v-for="f in FILTERS" :key="f.k" class="f-row">
-          <span class="f-lb">{{ f.n }}</span>
-          <div class="f-opts">
-            <span class="opt all" :class="{ on: !filters[f.k] }" @click="filters[f.k] = ''">全部</span>
-            <span
-              v-for="o in f.opts"
-              :key="o.v"
-              class="opt"
-              :class="{ on: filters[f.k] === o.v }"
-              @click="filters[f.k] = o.v"
-            >{{ o.n }}</span>
+          <div v-for="f in FILTERS" :key="f.k" class="f-row">
+            <span class="f-lb">{{ f.n }}</span>
+            <div class="f-opts">
+              <span class="opt all" :class="{ on: !filters[f.k] }" @click="filters[f.k] = ''">全部</span>
+              <span
+                v-for="o in f.opts"
+                :key="o.v"
+                class="opt"
+                :class="{ on: filters[f.k] === o.v }"
+                @click="filters[f.k] = o.v"
+              >{{ o.n }}</span>
+            </div>
           </div>
         </div>
-      </div>
-
-      <div class="side-toolbar">
-        <span class="tb-tip">共 <b>{{ filtered.length }}</b> 站</span>
-        <span class="tb-ops"><ExportButton @export="exportList" /></span>
       </div>
 
       <div class="side-table">
@@ -336,13 +386,14 @@ import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { ElMessage } from 'element-plus'
 import { MW, MH, XS, YS, X0, Y0, proj, tileUrl, fallbackUrl, nextTileBase, WORLD, WORLD_HALF, cjLon, cjLat, cjX, cjY } from '@/utils/mapProj'
 import { svgToPng, downloadBlob, downloadSvg } from '@/utils/exportImage'
-import ExportButton from '@/components/ExportButton.vue'
 import StationPopup from './components/StationPopup.vue'
+import ExportButton from '@/components/ExportButton.vue'
 import { downloadCsv } from '@/utils/csv'
 import {
   WQ_STATIONS, WQ_PARAMS, WQ_CLASSES, WQ_CLASS_MAP, WQ_SCENES, DISTRICTS,
   sceneStations, valueOf, classify, wqTextColor, shade
 } from '@/data/waterQuality'
+import { RIVER_LINES } from '@/data/riverLines'
 
 const EVAL = { y: 2026, m: 10 }
 
@@ -369,7 +420,7 @@ function fitView() {
   let w = MW * 0.94; let h = w / ar
   if (h < MH * 0.94) { h = MH * 0.94; w = h * ar }
   view.w = w; view.h = h
-  view.x = (MW - w) / 2; view.y = (MH - h) / 2
+  view.x = (MW - w) / 6; view.y = (MH - h) / 2
 }
 function setAspect() {
   const ar = viewAR()
@@ -486,12 +537,14 @@ const tiles = computed(() => {
 /* ================= 筛选（右侧明细表内） ================= */
 /** 地图右上工具（热力晕染 / 导出专题图）开关，暂时隐藏 */
 const MAP_TOOLS_ON = false
-const panelOpen = ref(false)
+const panelOpen = ref(true)
 const heatmapOn = ref(false)
 /** 图例默认展开，可点击收起 */
 const legendOpen = ref(true)
 
 const filters = reactive({ scene: '', sub: '', cls: '', dist: '' })
+/** 水质类别过滤（综合情况下钻）：'' / 'over'(超Ⅲ) / 'good'(≤Ⅲ) */
+const qualityFilter = ref('')
 
 /** 站类：自动在前、人工在后 */
 const STATION_CLASSES = [
@@ -521,6 +574,7 @@ function resetFilters() {
   filters.sub = ''
   filters.cls = ''
   filters.dist = ''
+  qualityFilter.value = ''
 }
 
 const filtered = computed(() => {
@@ -528,9 +582,39 @@ const filtered = computed(() => {
   return sceneStations(filters.scene, filters.sub).filter((s) => {
     if (clsType && s.type !== clsType) return false
     if (filters.dist && s.dist !== filters.dist) return false
+    if (qualityFilter.value === 'over' && curCls(s) <= 3) return false
+    if (qualityFilter.value === 'good' && curCls(s) > 3) return false
     return true
   })
 })
+
+/* ================= 综合情况（水情综述式） ================= */
+const summaryOpen = ref(true)
+/** 筛选条件默认收起（与站网一张图一致） */
+const filterOpen = ref(false)
+const summary = computed(() => {
+  const all = WQ_STATIONS
+  const auto = all.filter((s) => s.type === '在线监测站')
+  const manual = all.filter((s) => s.type !== '在线监测站')
+  const over = all.filter((s) => curCls(s) > 3)
+  const good = all.filter((s) => curCls(s) <= 3)
+  return {
+    total: all.length,
+    auto: auto.length,
+    manual: manual.length,
+    over: over.length,
+    good: good.length
+  }
+})
+
+/** 综合情况数字下钻：点击后筛选右侧明细表 */
+function openSummary(k) {
+  if (k === 'auto') { filters.cls = 'auto'; qualityFilter.value = '' }
+  else if (k === 'manual') { filters.cls = 'manual'; qualityFilter.value = '' }
+  else if (k === 'over') { qualityFilter.value = 'over' }
+  else if (k === 'good') { qualityFilter.value = 'good' }
+  else { resetFilters(); qualityFilter.value = '' }
+}
 
 const XY = new Map(WQ_STATIONS.map((s) => [s.code, proj(s.lon, s.lat)]))
 const uK = computed(() => (px.w ? view.w / px.w : 1))
@@ -543,7 +627,139 @@ function curClsColor(st) { return WQ_CLASS_MAP[curCls(st)].color }
 function heatFill(st) { return WQ_CLASS_MAP[curCls(st)].color }
 const online = (st) => st.status === '在线'
 
-/** 影响指标：把站点拉到最差类别的参数（Ⅲ类及以下无影响指标） */
+/**
+ * 河道着色：
+ * 1) 优先使用 public/data/SHSWZZModeRiver2000.json —— 上海主干河道分断面多边形（城建坐标），
+ *    每个要素 properties.名称（如「淀浦河[上段]」）+ properties.secName（断面名）、起始断面序；
+ *    按该河最近的水质断面类别色填充。
+ * 2) 该文件里没有的河道，回退到 riverLines.js 的示意线（GeoJSON 线 / 手描折线）。
+ */
+const RIV_NAMES = new Set(WQ_STATIONS.map((s) => s.riv))
+const riverGeo2000 = ref(null) // SHSWZZModeRiver2000.json features
+const riverGeo = ref(null) // riverbuffer.json features（示意线来源，缺省不加载）
+
+/** 去掉名称里的「[上段]」「[下段]」等后缀 */
+function normRiv(n) {
+  return String(n || '').replace(/\[[^\]]*\]/g, '').trim()
+}
+
+/** 城建坐标(米) → 视口坐标 */
+function cityToSvg(x, y) {
+  return [((x - X0) / XS) * MW, ((Y0 - y) / YS) * MH]
+}
+
+/** 已知有真实矢量数据的河道名（用于判断示意线兜底） */
+const riverCoveredRivs = computed(() => {
+  const s = new Set()
+  ;(riverGeo2000.value || []).forEach((f) => {
+    const nm = normRiv(f.properties && (f.properties['名称'] || f.properties.name))
+    if (nm && RIV_NAMES.has(nm)) s.add(nm)
+  })
+  return s
+})
+
+/** 真实河道段多边形：每段按最近的水质断面类别色着色 */
+const riverPolys = computed(() => {
+  const list = riverGeo2000.value || []
+  const out = []
+  list.forEach((f, idx) => {
+    const nm = normRiv(f.properties && (f.properties['名称'] || f.properties.name))
+    if (!nm || !RIV_NAMES.has(nm)) return
+    const g = f.geometry
+    if (!g) return
+    const sts = WQ_STATIONS.filter((s) => s.riv === nm)
+    if (!sts.length) return
+
+    const rings = []
+    if (g.type === 'Polygon') rings.push(g.coordinates[0])
+    else if (g.type === 'MultiPolygon') g.coordinates.forEach((p) => rings.push(p[0]))
+    else if (g.type === 'LineString') rings.push(g.coordinates)
+    else if (g.type === 'MultiLineString') g.coordinates.forEach((r) => rings.push(r))
+
+    let d = ''
+    let sx = 0
+    let sy = 0
+    let cnt = 0
+    let minX = Infinity
+    let maxX = -Infinity
+    let minY = Infinity
+    let maxY = -Infinity
+    rings.forEach((ring) => {
+      ring.forEach(([x, y], i) => {
+        const p = cityToSvg(x, y)
+        d += (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)
+        sx += p[0]
+        sy += p[1]
+        cnt += 1
+        if (p[0] < minX) minX = p[0]
+        if (p[0] > maxX) maxX = p[0]
+        if (p[1] < minY) minY = p[1]
+        if (p[1] > maxY) maxY = p[1]
+      })
+      d += 'Z'
+    })
+    if (!cnt) return
+    const mx = sx / cnt
+    const my = sy / cnt
+    let best = sts[0]
+    let bd = Infinity
+    sts.forEach((s) => {
+      const p = XY.get(s.code)
+      const dd = (p[0] - mx) ** 2 + (p[1] - my) ** 2
+      if (dd < bd) { bd = dd; best = s }
+    })
+    out.push({
+      key: `${idx}-${nm}`,
+      d,
+      color: curClsColor(best),
+      // 位置极端时跳过（如线要素在地图外）
+      bbox: [minX, minY, maxX, maxY]
+    })
+  })
+  return out
+})
+
+/** 兜底：真实矢量里没有的河道，用 riverbuffer.json 线 / riverLines.js 示意线着色 */
+const riverSegs = computed(() => {
+  const covered = riverCoveredRivs.value
+  const groups = new Map()
+  const addSeg = (color, a, b) => {
+    let arr = groups.get(color)
+    if (!arr) { arr = []; groups.set(color, arr) }
+    arr.push(`M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}`)
+  }
+  const colorAt = (sts, mx, my) => {
+    let best = sts[0]
+    let bd = Infinity
+    sts.forEach((s) => {
+      const p = XY.get(s.code)
+      const d = (p[0] - mx) ** 2 + (p[1] - my) ** 2
+      if (d < bd) { bd = d; best = s }
+    })
+    return curClsColor(best)
+  }
+  const drawLine = (riv, ring) => {
+    const sts = WQ_STATIONS.filter((s) => s.riv === riv)
+    if (!sts.length) return
+    const xy = ring.map(([lon, lat]) => proj(lon, lat))
+    for (let i = 0; i < xy.length - 1; i++) {
+      const a = xy[i]
+      const b = xy[i + 1]
+      addSeg(colorAt(sts, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2), a, b)
+    }
+  }
+  ;(riverGeo.value || []).forEach((f) => {
+    const nm = f.properties && f.properties.name
+    if (!nm || !RIV_NAMES.has(nm) || covered.has(nm) || !f.geometry) return
+    const g = f.geometry
+    if (g.type === 'LineString') drawLine(nm, g.coordinates)
+    else if (g.type === 'MultiLineString') g.coordinates.forEach((ring) => drawLine(nm, ring))
+  })
+  Object.entries(RIVER_LINES).forEach(([riv, pts]) => {
+    if (!covered.has(riv)) drawLine(riv, pts)
+  })
+  return [...groups.entries()].map(([color, d]) => ({ color, d: d.join('') }))
+})
 function impactOf(st) {
   const cls = curCls(st)
   if (cls <= 3) return '—'
@@ -603,6 +819,7 @@ const dots = computed(() => {
   })
 })
 
+/** 导出当前筛选的断面明细 */
 function exportList() {
   const head = ['序号', '站名', '综合评价', '影响指标']
   const lines = filtered.value.map((s, i) => [i + 1, s.nm, curClsName(s), impactOf(s)])
@@ -750,6 +967,16 @@ onMounted(() => {
   window.addEventListener('mousemove', onMove)
   window.addEventListener('mouseup', onUp)
   window.addEventListener('keydown', onKey)
+  // 真实河道矢量：SHSWZZModeRiver2000.json（主干河道分断面多边形，城建坐标）
+  fetch(import.meta.env.BASE_URL + 'data/SHSWZZModeRiver2000.json')
+    .then((r) => r.json())
+    .then((g) => { riverGeo2000.value = (g && g.features) || [] })
+    .catch(() => { riverGeo2000.value = [] })
+  // 辅助：riverbuffer.json 真实河道线（仅用于 SHSWZZModeRiver2000.json 未覆盖的河道兜底）
+  fetch(import.meta.env.BASE_URL + 'data/riverbuffer.json')
+    .then((r) => r.json())
+    .then((g) => { riverGeo.value = (g && g.features) || [] })
+    .catch(() => { riverGeo.value = [] })
 })
 onBeforeUnmount(() => {
   if (ro) ro.disconnect()
@@ -853,6 +1080,12 @@ onBeforeUnmount(() => {
   color: #6b7783;
   font-size: 10px;
 }
+.wq-legend .s-river {
+  width: 18px;
+  height: 5px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #2E9BE8, #3ED06B, #F4D03F, #FB7D45, #E8402F);
+}
 .map-north, .map-scale { z-index: 7; }
 .map-scale { right: 12px; bottom: 12px; }
 .wqgis.side-open .map-scale { right: 550px; }
@@ -952,7 +1185,7 @@ onBeforeUnmount(() => {
 
 /* 右侧明细（对齐站网一张图） */
 .side-tab { z-index: 9; }
-.wqgis.side-open .side-tab { right: 530px; }
+.wqgis.side-open .side-tab { right: 520px; }
 .gis-side {
   position: absolute;
   top: 10px;
@@ -981,11 +1214,47 @@ onBeforeUnmount(() => {
 }
 .side-hd b { font-size: 14px; font-weight: 700; color: #303133; }
 .side-hd .cnt { margin-left: auto; font-size: 13px; color: #909399; font-weight: 400; }
+.side-hd .hd-ops { margin-left: auto; display: flex; align-items: center; }
+.side-hd .hd-ops :deep(.btn-exp) { height: 26px; padding: 0 10px; font-size: 12.5px; }
+
+/* 综合情况（对齐水文一张图） */
+.side-overview {
+  flex: none; margin: 10px 12px 0; padding: 9px 12px 8px;
+  background: linear-gradient(180deg, #f3f9ff 0%, #ffffff 100%);
+  border: 1px solid #cfe3f8; border-radius: 5px;
+}
+.so-hd { display: flex; align-items: center; gap: 7px; margin-bottom: 5px; cursor: pointer; user-select: none; }
+.so-ico {
+  width: 22px; height: 22px; border-radius: 5px; background: #017de4; color: #fff;
+  font-size: 12px; display: inline-flex; align-items: center; justify-content: center; flex: none;
+}
+.so-t { font-size: 13.5px; font-weight: 700; color: #17324a; }
+.so-ar {
+  margin-left: auto; width: 18px; height: 18px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: #eaf1f9; transition: background .15s;
+}
+.so-hd:hover .so-ar { background: #dceafa; }
+.so-ar::before {
+  content: ''; width: 6px; height: 6px;
+  border-right: 1.5px solid #4a6785; border-bottom: 1.5px solid #4a6785;
+  transform: rotate(45deg) translate(-1px, -1px);
+  transition: transform .2s;
+}
+.so-ar.open::before { transform: rotate(-135deg) translate(-1px, -1px); }
+.sum-lead { font-size: 12.5px; line-height: 1.9; color: #35506a; text-align: justify; margin: 0; }
+.sum-num {
+  border: none; background: none; padding: 0 1px;
+  font-family: inherit; font-size: inherit; font-weight: 700;
+  color: #017de4; cursor: pointer; text-decoration: underline dotted; line-height: inherit;
+}
+.sum-num:hover { color: #015fb0; text-decoration: underline; }
 
 .side-filters { flex: none; padding: 10px 14px 11px; border-bottom: 1px solid #ebeef5; background: #fff; }
 .filter-head { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; margin-bottom: 2px; border-bottom: 1px solid #f0f4f8; }
 .filter-head .ft { font-size: 13px; font-weight: 700; color: #303133; }
 .filter-head .fr { margin-left: auto; font-size: 12px; color: #017de4; cursor: pointer; }
+.filter-head .fr.fold { margin-left: 0; }
 .filter-head .fr:hover { text-decoration: underline; }
 
 .f-row { display: flex; align-items: flex-start; gap: 8px; padding: 5px 0; }

@@ -62,6 +62,7 @@
         </div>
 
         <el-menu
+          ref="menuRef"
           :key="menuKey"
           :default-active="activeSub"
           :default-openeds="openKeys"
@@ -88,7 +89,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Odometer, Cloudy, DataAnalysis, Histogram, Document,
@@ -114,6 +115,8 @@ const activeModule = computed(() => {
 const activeSub = computed(() => {
   // 水情预报的菜单 index 是完整路径
   if (activeModule.value === 'swyb') return route.path
+  // 船舶管理：子菜单路径 /zw/cb/<tab> 直接高亮对应子项
+  if (route.path.startsWith('/zw/cb/')) return route.path
   // 二级页面：高亮其所属菜单项
   if (route.path === '/zp/stlrb') return '/zp/stllreport'
   if (route.path === '/zp/qrsj') return '/zp/stllqc'
@@ -146,10 +149,23 @@ const menuBase = computed(() =>
 const menuKey = computed(() =>
   activeModule.value === 'swyb' ? `swyb-${dropActive.value}` : activeModule.value
 )
-// 默认展开全部分组（水资源评价的两个父级需要一眼看全）
+// 左侧有子项的分组默认全部收起；只有当前所在分组自动展开
 const openKeys = computed(() => {
   const groups = sideMenu.value.filter((n) => n.children && n.children.length)
-  return groups.map((n) => `${menuBase.value}/${n.k}`)
+  return groups
+    .filter((n) => n.children.some((c) =>
+      `${menuBase.value}/${c.k}` === activeSub.value ||
+      (c.children && c.children.length && route.path.startsWith(`${menuBase.value}/${c.k}`))
+    ))
+    .map((n) => `${menuBase.value}/${n.k}`)
+})
+
+// 路由切换后（如月报生成页等隐藏子页）自动展开当前子项所在分组
+const menuRef = ref(null)
+watch(() => [activeSub.value, menuKey.value], () => {
+  nextTick(() => {
+    openKeys.value.forEach((k) => { if (menuRef.value && menuRef.value.open) menuRef.value.open(k) })
+  })
 })
 
 function goModule(k) {
@@ -186,7 +202,28 @@ function goNav(m) {
   goModule(m.k)
 }
 
+// 按菜单路径找到对应菜单节点（支持带 href 的外部链接项）
+function findMenuNode(list, prefix, target) {
+  for (const n of list || []) {
+    if (Array.isArray(n.children) && n.children.length) {
+      const r = findMenuNode(n.children, `${prefix}/${n.k}`, target)
+      if (r) return r
+    } else if (`${prefix}/${n.k}` === target) {
+      return n
+    }
+  }
+  return null
+}
 function goSub(k) {
+  let node = null
+  for (const mod of Object.keys(SUBMENUS)) {
+    node = findMenuNode(SUBMENUS[mod], `/${mod}`, k)
+    if (node) break
+  }
+  if (node && node.href) {
+    window.open(node.href, '_blank', 'noopener,noreferrer')
+    return
+  }
   router.push(k)
 }
 
@@ -198,11 +235,22 @@ const SUB_ICONS = {
   sb: Cpu,
   jz: TrendCharts,
   bz: Collection,
+  group: Collection,
   tjdc: Document,
   gd: Tickets,
   cb: Ship,
+  sp: DataAnalysis,
   szgis: Location,
+  sjsh: Document,
   sjhb: Document,
+  sjrz: Tickets,
+  sjjz: Setting,
+  jcjg: Collection,
+  gghh: Document,
+  zdtu: Histogram,
+  cszbsh: Document,
+  cszbgl: Setting,
+  cszbtj: Histogram,
   szcx: DataAnalysis,
   szpj: Histogram,
   szyyb: Collection,
@@ -226,8 +274,15 @@ const SUB_ICONS = {
   stllreport: Document,
   stllqc: Switch,
   /* 水文监测 */
+  dq: DataAnalysis,
+  ycx: TrendCharts,
+  sqfx: TrendCharts,
+  yqfx: Cloudy,
+  llfx: Histogram,
+  yt: Location,
   rt: Odometer,
   brmgr: Document,
+  swannual: Document,
   zh: Odometer,
   zhxx: Odometer,
   sqyc: TrendCharts,

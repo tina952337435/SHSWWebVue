@@ -31,8 +31,9 @@ const props = defineProps({
 
 const hasChildren = computed(() => Array.isArray(props.node.children) && props.node.children.length > 0)
 const icon = computed(() => props.icons[props.node.k])
-// 分组：用父级路径嵌套；叶子：用扁平路由路径，与 router 配置一致
-const index = computed(() =>
-  hasChildren.value ? `${props.base}/${props.node.k}` : `${props.root}/${props.node.k}`
-)
+// 分组：用父级路径嵌套；叶子：优先用节点显式 path，否则用扁平路由路径，与 router 配置一致
+const index = computed(() => {
+  if (props.node.path) return props.node.path
+  return hasChildren.value ? `${props.base}/${props.node.k}` : `${props.root}/${props.node.k}`
+})
 </script>

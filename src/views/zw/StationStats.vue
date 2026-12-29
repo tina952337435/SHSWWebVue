@@ -1,14 +1,23 @@
 <template>
   <div class="sta">
-    <!-- 指标卡 -->
-    <div class="sta-tiles">
-      <div v-for="t in tiles" :key="t.k" class="tile" :class="'t-' + t.k">
-        <div class="t-main">
-          <div class="t-l">{{ t.n }}</div>
-          <div class="t-v">{{ t.v }}<span v-if="t.u" class="t-u">{{ t.u }}</span></div>
-          <div class="t-c">{{ t.c }}</div>
+    <!-- 水文情况统计（制度口径） -->
+    <div class="card rep-card">
+      <div class="hd rep-hd">
+        <span class="rep-title">水文情况统计</span>
+        <div class="rep-tabs">
+          <span v-for="t in REP_TABS" :key="t.k" :class="{ on: repTab === t.k }" @click="repTab = t.k">{{ t.n }}</span>
         </div>
-        <div class="t-ico" :style="{ color: t.color, background: t.bg }">{{ t.icon }}</div>
+      </div>
+      <div class="bd rep-body">
+        <div class="rep-grid">
+          <div v-for="r in repRows" :key="r.n" class="rep-item" @click="drill(r)">
+            <span class="rep-ico" :style="{ color: r.color, background: r.bg }">{{ r.icon }}</span>
+            <div class="rep-txt">
+              <div class="rep-n">{{ r.n }}</div>
+              <div class="rep-v">{{ r.v }}<em>{{ r.u || '处' }}</em></div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -88,11 +97,43 @@
         </div>
       </div>
     </div>
+
+    <!-- 数字下钻明细 -->
+    <el-dialog v-model="drillD.open" :title="drillD.title" width="760px" append-to-body align-center class="rep-dialog">
+      <div class="drill-note">{{ drillD.title }}，共 {{ drillD.rows.length }} 个测站</div>
+      <div class="drill-wrap">
+        <table class="dt">
+          <thead>
+            <tr>
+              <th style="width: 56px">序号</th>
+              <th style="width: 100px">站码</th>
+              <th>站名</th>
+              <th style="width: 90px">行政区</th>
+              <th style="width: 80px">站别</th>
+              <th style="width: 90px">类型</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(s, i) in drillD.rows" :key="s.code">
+              <td>{{ i + 1 }}</td>
+              <td>{{ s.code }}</td>
+              <td>{{ s.nm }}</td>
+              <td>{{ s.dist }}</td>
+              <td>{{ s.cat }}</td>
+              <td>{{ s.cls }}</td>
+            </tr>
+            <tr v-if="!drillD.rows.length">
+              <td colspan="6" class="drill-empty">暂无测站</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { reactive, computed } from 'vue'
+import { ref, reactive, computed } from 'vue'
 import { STATIONS, ALL_CLASSES, DISTRICTS, WATER_SYSTEMS, MGMT_TYPES, hashStr } from '@/data/stationNetwork'
 import BarChart from '@/components/BarChart.vue'
 
@@ -354,6 +395,52 @@ const mgmtOpt = computed(() => ({
     label: { show: true, position: 'top', fontSize: 10, color: '#5b6b7b' }
   }]
 }))
+
+/* ---------- 水文统计年报（全国水文情况统计调查制度口径） ---------- */
+const REP_TABS = [
+  { k: 'c1', n: '测站情况' },
+  { k: 'c4', n: '观测项目' },
+  { k: 'c5', n: '设施设备' }
+]
+const repTab = ref('c1')
+const hasElem = (s, e) => s.elems.includes(e)
+const REP_DEF = {
+  c1: [
+    { n: '国家基本水文测站（基本站）', icon: '▦', color: '#017de4', bg: '#e8f3fd', u: '处', pred: (s) => s.cls === '基本站' },
+    { n: '专用水文测站', icon: '◇', color: '#16b8b0', bg: '#e9f7f6', u: '处', pred: (s) => s.cls === '专用站' },
+    { n: '流量站', icon: '▲', color: '#26a869', bg: '#eef8f2', u: '处', pred: (s) => hasElem(s, '流速') },
+    { n: '水位站', icon: '▽', color: '#017de4', bg: '#eef6fe', u: '处', pred: (s) => hasElem(s, '水位') },
+    { n: '降水量站', icon: '●', color: '#16b8b0', bg: '#e9f7f6', u: '处', pred: (s) => hasElem(s, '雨量') },
+    { n: '水质站', icon: '◆', color: '#7b8cff', bg: '#f1f2ff', u: '处', pred: (s) => hasElem(s, '水质') },
+    { n: '地下水站', icon: '■', color: '#4b6584', bg: '#eef1f5', u: '处', pred: (s) => hasElem(s, '地下水') },
+    { n: '潮位站', icon: '≈', color: '#2b4c8c', bg: '#eaeef5', u: '处', pred: (s) => hasElem(s, '潮位') }
+  ],
+  c4: [
+    { n: '流量', icon: '▲', color: '#26a869', bg: '#eef8f2', u: '处', pred: (s) => hasElem(s, '流速') },
+    { n: '水位', icon: '▽', color: '#017de4', bg: '#eef6fe', u: '处', pred: (s) => hasElem(s, '水位') },
+    { n: '降水量', icon: '●', color: '#16b8b0', bg: '#e9f7f6', u: '处', pred: (s) => hasElem(s, '雨量') },
+    { n: '地表水水质', icon: '◆', color: '#7b8cff', bg: '#f1f2ff', u: '处', pred: (s) => hasElem(s, '水质') },
+    { n: '地下水', icon: '■', color: '#4b6584', bg: '#eef1f5', u: '处', pred: (s) => hasElem(s, '地下水') },
+    { n: '潮位', icon: '≈', color: '#2b4c8c', bg: '#eaeef5', u: '处', pred: (s) => hasElem(s, '潮位') }
+  ],
+  c5: [
+    { n: '水文测船', icon: '⛴', color: '#017de4', bg: '#e8f3fd', u: '艘', pred: (s) => hasElem(s, '流速') && hashStr(s.code + 'ship') % 3 === 0 },
+    { n: '视频监控系统', icon: '▣', color: '#16b8b0', bg: '#e9f7f6', u: '站', pred: (s) => hashStr(s.code + 'vid') % 2 === 0 },
+    { n: '自动在线测流系统', icon: '⇄', color: '#26a869', bg: '#eef8f2', u: '站', pred: (s) => hasElem(s, '流速') && hashStr(s.code + 'online') % 2 === 0 },
+    { n: '水位计', icon: '▽', color: '#017de4', bg: '#eef6fe', u: '台', pred: (s) => hasElem(s, '水位') },
+    { n: '自记雨量计', icon: '●', color: '#16b8b0', bg: '#e9f7f6', u: '台', pred: (s) => hasElem(s, '雨量') },
+    { n: '水准仪', icon: '⌖', color: '#7b8cff', bg: '#f1f2ff', u: '台', pred: (s) => hashStr(s.code + 'lvl') % 2 === 0 },
+    { n: '全站仪', icon: '⌂', color: '#4b6584', bg: '#eef1f5', u: '台', pred: (s) => hashStr(s.code + 'ts') % 4 === 0 },
+    { n: '巡测车辆', icon: '⛟', color: '#2b4c8c', bg: '#eaeef5', u: '辆', pred: (s) => hashStr(s.code + 'car') % 6 === 0 }
+  ]
+}
+const repRows = computed(() => (REP_DEF[repTab.value] || []).map((r) => ({ ...r, v: base.value.filter(r.pred).length })))
+const drillD = reactive({ open: false, title: '', rows: [] })
+function drill(r) {
+  drillD.title = r.n
+  drillD.rows = base.value.filter(r.pred)
+  drillD.open = true
+}
 </script>
 
 <style scoped>
@@ -492,8 +579,58 @@ const mgmtOpt = computed(() => ({
 .top-i b { font-size: 13px; color: #17324a; font-variant-numeric: tabular-nums; }
 .top-empty { color: #93a4b5; font-size: 12.5px; padding: 20px 0; text-align: center; }
 
+/* 水文统计年报 */
+.rep-card { flex: none; }
+.rep-hd { display: flex; align-items: center; gap: 10px; }
+.rep-title { font-size: 14px; font-weight: 700; color: #245c85; }
+.rep-tabs { margin-left: auto; display: flex; gap: 4px; }
+.rep-tabs span {
+  padding: 4px 12px;
+  font-size: 13px;
+  color: #5b6b7b;
+  border-radius: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.rep-tabs span:hover { color: #017de4; }
+.rep-tabs span.on { background: #017de4; color: #fff; }
+.rep-body { padding: 12px 14px 14px; }
+.rep-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.rep-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #e6edf5;
+  border-radius: 4px;
+  background: #fbfdff;
+  cursor: pointer;
+  transition: border-color .15s, box-shadow .15s;
+}
+.rep-item:hover { border-color: #017de4; box-shadow: 0 2px 8px rgba(1, 125, 228, .1); }
+.rep-ico {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  font-weight: 700;
+}
+.rep-txt { min-width: 0; }
+.rep-n { font-size: 12.5px; color: #5b6b7b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rep-v { font-size: 22px; font-weight: 700; color: #17324a; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.rep-v em { font-style: normal; font-size: 12px; font-weight: 400; color: #8a9aab; margin-left: 3px; }
+.drill-note { font-size: 13px; color: #5b6b7b; margin-bottom: 8px; }
+.drill-wrap { max-height: 440px; overflow: auto; border: 1px solid var(--bnd); border-radius: 3px; }
+.drill-wrap table.dt th { position: sticky; top: 0; z-index: 1; background: #dbeafb; }
+.drill-empty { color: #93a4b5; padding: 24px 0 !important; }
+
 @media (max-width: 1500px) {
   .sta-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rep-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 1100px) {
   .sta-grid { grid-template-columns: 1fr; }

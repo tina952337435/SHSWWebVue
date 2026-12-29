@@ -450,7 +450,7 @@ export const STATION_STATS = (() => {
   }
 })()
 
-export const ALL_CLASSES = ['基本站', '专用站']
+export const ALL_CLASSES = ['基本站', '专用站','辅助站']
 export const ALL_SLPS = Array.from(new Set(STATIONS.map((s) => s.slp))).sort()
 
 export function stationByCode(code) {

@@ -1,5 +1,10 @@
 <template>
   <div class="fm">
+    <div class="fm-tabs">
+      <span :class="{ on: tab === 'fac' }" @click="tab = 'fac'">设施台账</span>
+      <span :class="{ on: tab === 'dev' }" @click="tab = 'dev'">设备台账</span>
+    </div>
+    <div v-show="tab === 'dev'" class="fm-pane">
     <!-- 条件栏 -->
     <div class="fm-cond">
       <div class="fc-row">
@@ -65,7 +70,6 @@
 
     <!-- 设备台账 -->
     <div class="card fm-table">
-      <div class="hd">设施设备台账<span class="tag">共 {{ rows.length }} 台设备</span></div>
       <div class="bd" style="padding: 0">
         <table class="dt">
           <thead>
@@ -75,8 +79,6 @@
               <th style="width: 130px">设备名称</th>
               <th style="width: 110px">型号</th>
               <th style="width: 150px">所属测站</th>
-              <th style="width: 100px">行政区</th>
-              <th style="width: 100px">水利片区</th>
               <th style="width: 110px">安装日期</th>
               <th style="width: 110px">上次更换</th>
               <th style="width: 110px">检定到期</th>
@@ -91,8 +93,6 @@
               <td><b>{{ d.typeName }}</b></td>
               <td>{{ d.model }}</td>
               <td>{{ d.stnm }}</td>
-              <td>{{ d.dist }}</td>
-              <td>{{ d.slp }}</td>
               <td class="num">{{ d.install || '—' }}</td>
               <td class="num">{{ d.replace || '—' }}</td>
               <td class="num" :class="{ warn: d.calib && d.calib < TODAY && d.status !== '报废' }">{{ d.calib || '—' }}</td>
@@ -100,7 +100,7 @@
               <td><a class="lnk">详情</a></td>
             </tr>
             <tr v-if="!pageRows.length">
-              <td colspan="12" class="empty">没有符合条件的设备</td>
+              <td colspan="10" class="empty">没有符合条件的设备</td>
             </tr>
           </tbody>
         </table>
@@ -146,6 +146,90 @@
         </div>
       </div>
     </div>
+    </div>
+
+    <!-- 设施台账 -->
+    <div v-show="tab === 'fac'" class="fm-pane">
+      <div class="fm-cond">
+        <div class="fc-row">
+          <label class="fc-item">
+            <span class="fc-lb">关键字</span>
+            <input v-model="fq.kw" type="text" placeholder="设施名称 / 设施编码" />
+          </label>
+          <label class="fc-item">
+            <span class="fc-lb">行政区</span>
+            <select v-model="fq.dist">
+              <option value="">全部</option>
+              <option v-for="d in DISTRICTS" :key="d" :value="d">{{ d }}</option>
+            </select>
+          </label>
+          <label class="fc-item">
+            <span class="fc-lb">所属测站</span>
+            <input v-model="fq.station" type="text" placeholder="站名 / 站码" />
+          </label>
+          <div class="fc-ops">
+            <button class="btn-line" type="button" @click="resetFq">重置</button>
+            <ExportButton @export="exportFac" />
+          </div>
+        </div>
+        <div class="fc-row chips-row">
+            <span class="fc-lb wide">设施分类</span>
+            <div class="chips">
+              <span class="chip" :class="{ on: !fq.type }" @click="fq.type = ''">全部</span>
+              <span v-for="t in FACILITY_TYPES" :key="t.k" class="chip" :class="{ on: fq.type === t.k }" @click="fq.type = t.k">{{ t.n }}</span>
+            </div>
+        </div>
+      </div>
+
+      <div class="card fm-table">
+        <div class="bd" style="padding: 0">
+          <table class="dt fac-tb">
+            <thead>
+              <tr>
+                <th style="width: 56px">序号</th>
+                <th style="width: 110px">测站/断面</th>
+                <th style="width: 130px">设施名称</th>
+                <th style="width: 180px">管理单位</th>
+                <th style="width: 130px">维护周期(月)</th>
+                <th style="width: 150px">规格</th>
+                <th style="width: 150px">分类</th>
+                <th style="width: 70px">数量</th>
+                <th style="width: 76px">状态</th>
+                <th style="width: 90px">图片</th>
+                <th style="width: 90px">二维码</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(f, i) in facPageRows" :key="f.facCode">
+                <td class="muted">{{ (facPage - 1) * PAGE + i + 1 }}</td>
+                <td>{{ f.stnm }}</td>
+                <td><b>{{ f.name }}</b></td>
+                <td>{{ f.unit }}</td>
+                <td>{{ f.cycle }}</td>
+                <td>{{ f.spec }}</td>
+                <td>{{ f.cat }}</td>
+                <td class="num">{{ f.qty }}</td>
+                <td><span class="st" :class="f.status === '正常' ? 'ok' : 'off'">{{ f.status }}</span></td>
+                <td><span class="img-ph">图片</span></td>
+                <td>
+                  <svg class="qr-svg" viewBox="0 0 11 11" width="34" height="34" aria-label="二维码">
+                    <rect v-for="(p, pi) in qrRects(f.qr)" :key="pi" :x="p[0]" :y="p[1]" width="1" height="1" fill="#17324a" />
+                  </svg>
+                </td>
+              </tr>
+              <tr v-if="!facPageRows.length">
+                <td colspan="11" class="empty">没有符合条件的设施</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="fm-page">
+          <span class="pg-info">第 {{ facPage }} / {{ facPages }} 页，共 {{ facRows.length }} 处</span>
+          <button class="pg" type="button" :disabled="facPage === 1" @click="facPage--">上一页</button>
+          <button class="pg" type="button" :disabled="facPage === facPages" @click="facPage++">下一页</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -153,12 +237,71 @@
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { DEVICES, DEVICE_TYPES, DEVICE_STATUS, replaceHistory } from '@/data/devices'
+import { FACILITIES, FACILITY_TYPES } from '@/data/facilities'
 import { DISTRICTS, STATIONS } from '@/data/stationNetwork'
 import ExportButton from '@/components/ExportButton.vue'
 import { downloadCsv } from '@/utils/csv'
 
 const PAGE = 15
 const TODAY = '2026-11-19'
+
+/* 设施 / 设备分两大类 */
+const tab = ref('fac')
+const fq = reactive({ kw: '', dist: '', station: '', type: '' })
+function resetFq() {
+  Object.assign(fq, { kw: '', dist: '', station: '', type: '' })
+  facPage.value = 1
+}
+const facRows = computed(() => FACILITIES.filter((f) => {
+  if (fq.kw) {
+    const k = fq.kw.trim()
+    if (!(f.name.includes(k) || f.facCode.includes(k) || String(f.spec).includes(k) || f.stnm.includes(k))) return false
+  }
+  if (fq.dist && f.dist !== fq.dist) return false
+  if (fq.station) {
+    const k = fq.station.trim()
+    if (!(f.stnm.includes(k) || f.stcd.includes(k))) return false
+  }
+  if (fq.type && f.cat !== fq.type) return false
+  return true
+}))
+const facPage = ref(1)
+const facPages = computed(() => Math.max(1, Math.ceil(facRows.value.length / PAGE)))
+const facPageRows = computed(() => facRows.value.slice((facPage.value - 1) * PAGE, facPage.value * PAGE))
+watch(fq, () => { facPage.value = 1 })
+
+/** 二维码占位点阵（按设施编码确定性生成） */
+function qrRects(code) {
+  let s = 2166136261
+  const str = String(code || '')
+  for (let i = 0; i < str.length; i++) { s ^= str.charCodeAt(i); s = Math.imul(s, 16777619) }
+  const next = () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0
+    return s / 4294967296
+  }
+  const out = []
+  for (let y = 0; y < 11; y++) {
+    for (let x = 0; x < 11; x++) {
+      const corner = (x < 3 && y < 3) || (x > 7 && y < 3) || (x < 3 && y > 7)
+      let on
+      if (corner) {
+        const lx = x < 3 ? x : x - 8
+        const ly = y < 3 ? y : y - 8
+        on = lx === 0 || lx === 2 || ly === 0 || ly === 2 || (lx === 1 && ly === 1)
+      } else {
+        on = next() > 0.52
+      }
+      if (on) out.push([x, y])
+    }
+  }
+  return out
+}
+
+function exportFac() {
+  const head = ['序号', '测站/断面', '设施名称', '管理单位', '维护周期(月)', '规格', '分类', '数量', '状态']
+  const lines = facRows.value.map((f, i) => [i + 1, f.stnm, f.name, f.unit, f.cycle, f.spec, f.cat, f.qty, f.status])
+  downloadCsv('设施台账.csv', head, lines)
+}
 
 const q = reactive({ kw: '', stationText: '', station: '', dist: '', type: '', status: '' })
 function resetQ() {
@@ -254,6 +397,11 @@ function exportList() {
 
 <style scoped>
 .fm { height: 100%; padding: 10px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.fm-tabs { flex: none; display: flex; gap: 4px; background: #fff; border: 1px solid var(--bnd); border-radius: 4px; padding: 0 10px; }
+.fm-tabs span { padding: 9px 14px; font-size: 14px; color: #5b6b7b; cursor: pointer; border-bottom: 2px solid transparent; }
+.fm-tabs span:hover { color: #017de4; }
+.fm-tabs span.on { color: #017de4; font-weight: 700; border-bottom-color: #017de4; }
+.fm-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
 
 .fm-cond { flex: none; background: #fff; border: 1px solid var(--bnd); border-radius: 4px; padding: 9px 12px 7px; }
 .fc-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -326,6 +474,22 @@ function exportList() {
 .empty { color: #93a4b5; padding: 26px 0 !important; }
 
 .fm-page { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 5px; padding: 7px 12px; border-top: 1px solid #ebeef5; }
+.fac-tb th { background: #dbeafb; color: #35506a; white-space: nowrap; padding: 10px 6px; }
+.fac-tb td { padding: 8px 6px; font-size: 13px; }
+.fac-tb .num { white-space: nowrap; }
+.img-ph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 30px;
+  border: 1px dashed #c9d8e6;
+  border-radius: 3px;
+  font-size: 11px;
+  color: #9fb0c1;
+  background: #fafcfe;
+}
+.qr-svg { display: block; margin: 0 auto; background: #fff; }
 .pg-info { font-size: 13px; color: #909399; margin-right: 8px; }
 .pg { min-width: 28px; height: 26px; border: 1px solid #d6dfe9; background: #fff; border-radius: 3px; font-size: 12.5px; color: #5b6b7b; cursor: pointer; padding: 0 8px; }
 .pg:hover:not(:disabled) { border-color: #017de4; color: #017de4; }

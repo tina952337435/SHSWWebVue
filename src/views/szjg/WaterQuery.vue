@@ -17,11 +17,13 @@
         <label>站点</label>
         <input v-model="kw" type="text" placeholder="站名 / 站码 / 河道" style="width: 200px" />
       </div>
-      <div class="io-fld" style="margin-left:auto">
+      <div class="io-fld q-ops" style="margin-left:auto">
+        <span class="q-tip">{{ date }} 监测数据 · 共 <b>{{ rows.length }}</b> 条 · 达标 {{ goodCount }} 条 · 超标 {{ exceedCount }} 条</span>
         <button class="adv-btn" type="button" :class="{ open: advOpen, active: advCount > 0 }" @click="advOpen = !advOpen">
           高级筛选<template v-if="advCount"><b>{{ advCount }}</b></template>
           <span class="ar">{{ advOpen ? '▴' : '▾' }}</span>
         </button>
+        <ExportButton @export="exportCsv" />
       </div>
     </div>
 
@@ -65,10 +67,6 @@
 
     <div class="ew-body">
       <div class="card q-table">
-        <div class="ew-toolbar">
-          <span class="ew-tip">{{ date }} 监测数据 · 共 <b>{{ rows.length }}</b> 条 · 达标 {{ goodCount }} 条 · 超标 {{ exceedCount }} 条</span>
-          <span class="ew-ops"><ExportButton @export="exportCsv" /></span>
-        </div>
         <div class="bd">
           <table class="dt q-dt">
             <thead>
@@ -216,6 +214,9 @@ function exportCsv() {
 
 <style scoped>
 .io-cond { flex-wrap: wrap; row-gap: 10px; }
+.q-ops { gap: 10px; }
+.q-tip { font-size: 12.5px; color: #7f8a99; white-space: nowrap; }
+.q-tip b { color: #017de4; }
 
 /* 高级筛选：折叠面板 + 触发展开按钮 */
 .adv-btn {

@@ -330,6 +330,16 @@ ul, li { list-style: none; }
 .ms-item.muted { color: var(--txt3); cursor: default; }
 input[type=text] { height: 28px; border: 1px solid #dcdfe6; border-radius: 3px; padding: 0 8px; font-size: 14px; font-family: inherit; color: var(--txt); outline: none; background: #fff; }
 input[type=text]:focus { border-color: var(--nav); }
+/* 上面全局 input[type=text] 会误伤 Element Plus 的 el-input（外层 wrapper 已有边框，内层再出现一层边框） */
+input.el-input__inner,
+input.el-input__inner[type=text] {
+  height: var(--el-input-inner-height, 30px);
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
 .q-box { flex: 1; min-width: 0; }
 
 /* 多选下拉 */
